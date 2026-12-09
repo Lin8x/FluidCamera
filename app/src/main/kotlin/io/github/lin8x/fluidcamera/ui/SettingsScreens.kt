@@ -27,6 +27,11 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.LocationOff
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.RadioButtonChecked
@@ -65,7 +70,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.lin8x.fluidcamera.BuildConfig
+import io.github.lin8x.fluidcamera.Lock
+import io.github.lin8x.fluidcamera.LockArea
+import io.github.lin8x.fluidcamera.LockKind
 import io.github.lin8x.fluidcamera.LongPressAction
+import io.github.lin8x.fluidcamera.ThumbMode
 import io.github.lin8x.fluidcamera.Media
 import io.github.lin8x.fluidcamera.Prefs
 import io.github.lin8x.fluidcamera.R
@@ -80,7 +89,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onBackground: () -> Unit, onAbout: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onBackground: () -> Unit, onAbout: () -> Unit, onSetLock: (LockArea, LockKind) -> Unit, onUnlock: (LockArea) -> Unit) {
     val ctx = LocalContext.current
     val p = remember { Prefs.get(ctx) }
     var tick by remember { mutableIntStateOf(0) } // re-read prefs after a change
@@ -94,6 +103,35 @@ fun SettingsScreen(onBack: () -> Unit, onBackground: () -> Unit, onAbout: () -> 
     }
     Page(stringResource(R.string.settings), onBack) {
         key(tick) {
+            Section(stringResource(R.string.sec_general))
+            ChoiceRow(Icons.Filled.PhotoCamera, stringResource(R.string.set_open_to), listOf(
+                true to stringResource(R.string.open_to_photo), false to stringResource(R.string.open_to_last)), p.openToPhoto) { p.openToPhoto = it; changed() }
+
+            Section(stringResource(R.string.sec_lock))
+            LockRows(LockArea.PHOTOS, stringResource(R.string.set_lock_photos), stringResource(R.string.set_lock_photos_sub), onSetLock, onUnlock, ::changed)
+            LockRows(LockArea.BACKGROUND, stringResource(R.string.set_lock_bg), stringResource(R.string.set_lock_bg_sub), onSetLock, onUnlock, ::changed)
+            val bgLock = Lock.kind(ctx, LockArea.BACKGROUND) != LockKind.OFF
+            SwitchRow(Icons.Filled.Lock, stringResource(R.string.set_lock_bg_mode),
+                stringResource(if (bgLock) R.string.set_lock_bg_mode_sub else R.string.set_lock_bg_mode_needs), p.lockBgMode && bgLock) {
+                if (!bgLock) return@SwitchRow
+                if (Lock.isOpen(ctx, LockArea.BACKGROUND)) { p.lockBgMode = it; changed() } else onUnlock(LockArea.BACKGROUND)
+            }
+            // Renaming and hiding Background mode sit behind the Background lock, when there is one.
+            val bgOpen = Lock.isOpen(ctx, LockArea.BACKGROUND)
+            var naming by remember { mutableStateOf(false) }
+            Row2(Icons.Filled.Edit, stringResource(R.string.set_bg_name), p.bgName.ifBlank { stringResource(R.string.bg_name_default) }, chevron = true) {
+                if (bgOpen) naming = true else onUnlock(LockArea.BACKGROUND)
+            }
+            if (naming) NameDialog(p.bgName.ifBlank { stringResource(R.string.bg_name_default) }, onDismiss = { naming = false }) {
+                p.bgName = it.trim().let { n -> if (n == ctx.getString(R.string.bg_name_default)) "" else n }; naming = false; changed()
+            }
+            SwitchRow(Icons.Filled.VisibilityOff, stringResource(R.string.set_bg_hide), stringResource(R.string.set_bg_hide_sub), p.hideBg) {
+                if (bgOpen) { p.hideBg = it; changed() } else onUnlock(LockArea.BACKGROUND)
+            }
+            val thumbs = listOf(ThumbMode.SHOW to stringResource(R.string.thumb_show), ThumbMode.BLUR to stringResource(R.string.thumb_blur), ThumbMode.HIDE to stringResource(R.string.thumb_hide))
+            ChoiceRow(Icons.Filled.PhotoLibrary, stringResource(R.string.set_thumb_main), thumbs, p.thumbMain, sub = stringResource(R.string.set_thumb_main_sub)) { p.thumbMain = it; changed() }
+            ChoiceRow(Icons.Filled.PhotoLibrary, stringResource(R.string.set_thumb_bg), thumbs, p.thumbBg, sub = stringResource(R.string.set_thumb_bg_sub)) { p.thumbBg = it; changed() }
+
             Section(stringResource(R.string.sec_privacy))
             Row2(Icons.Filled.LocationOff, stringResource(R.string.set_location), stringResource(R.string.set_location_sub))
             SwitchRow(Icons.Filled.Smartphone, stringResource(R.string.set_strip), stringResource(R.string.set_strip_sub), p.stripDevice) { p.stripDevice = it; changed() }
@@ -126,7 +164,7 @@ fun SettingsScreen(onBack: () -> Unit, onBackground: () -> Unit, onAbout: () -> 
             SwitchRow(Icons.Filled.Swipe, stringResource(R.string.set_swipe), null, p.swipeModes) { p.swipeModes = it; changed() }
 
             Section(stringResource(R.string.sec_background))
-            Row2(Icons.Filled.RadioButtonChecked, stringResource(R.string.set_bg), stringResource(R.string.set_bg_sub), chevron = true, onClick = onBackground)
+            if (!p.hideBg) Row2(Icons.Filled.RadioButtonChecked, stringResource(R.string.set_bg), stringResource(R.string.set_bg_sub), chevron = true, onClick = onBackground)
 
             Section(stringResource(R.string.sec_accessibility))
             SwitchRow(Icons.Filled.GridOn, stringResource(R.string.set_grid), null, p.grid) { p.grid = it; changed() }
@@ -256,4 +294,43 @@ fun diagnostics(ctx: Context, cert: String): String {
         appendLine("Camera: rear min zoom ${p.rearMinZoom}, front ${p.hasFront}, dual ${p.dualSupported}")
         appendLine("Low RAM device: ${(ctx.getSystemService(android.app.ActivityManager::class.java)).isLowRamDevice}")
     }
+}
+
+/** "Lock taken photos" / "Lock Background captures": Off, PIN or Password, plus fingerprint or face on top. */
+@Composable
+private fun LockRows(area: LockArea, title: String, sub: String, onSetLock: (LockArea, LockKind) -> Unit, onUnlock: (LockArea) -> Unit, changed: () -> Unit) {
+    val ctx = LocalContext.current
+    val kind = Lock.kind(ctx, area)
+    ChoiceRow(Icons.Filled.Lock, title, listOf(
+        LockKind.OFF to stringResource(R.string.lock_off), LockKind.PIN to stringResource(R.string.lock_pin), LockKind.PASSWORD to stringResource(R.string.lock_password)),
+        kind, sub = sub) { k ->
+        when {
+            k == LockKind.OFF -> {
+                // Turning a lock off needs it unlocked first (it is, while you're in Settings after unlocking, or never set).
+                if (Lock.isOpen(ctx, area)) { Lock.turnOff(ctx, area); if (area == LockArea.BACKGROUND) Prefs.get(ctx).lockBgMode = false; changed() }
+                else onUnlock(area)
+            }
+            !Lock.isOpen(ctx, area) -> onUnlock(area)
+            else -> onSetLock(area, k)
+        }
+    }
+    if (kind != LockKind.OFF) {
+        val bioOk = remember { Lock.biometricAvailable(ctx) }
+        SwitchRow(Icons.Filled.Fingerprint, stringResource(R.string.set_lock_bio),
+            stringResource(if (bioOk) R.string.set_lock_bio_sub else R.string.set_lock_bio_none), Lock.biometric(ctx, area) && bioOk) {
+            if (bioOk && Lock.isOpen(ctx, area)) { Lock.setBiometric(ctx, area, it); changed() }
+            else if (bioOk) onUnlock(area)
+        }
+    }
+}
+
+@Composable
+private fun NameDialog(start: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var v by remember { mutableStateOf(start) }
+    androidx.compose.material3.AlertDialog(onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.set_bg_name)) },
+        text = { androidx.compose.material3.OutlinedTextField(v, { if (it.length <= 16) v = it }, singleLine = true,
+            supportingText = { Text("${v.length} / 16") }) },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { onSave(v) }, enabled = v.isNotBlank()) { Text(stringResource(android.R.string.ok)) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } })
 }

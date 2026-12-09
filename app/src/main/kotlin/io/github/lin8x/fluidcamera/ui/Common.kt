@@ -1,6 +1,7 @@
 package io.github.lin8x.fluidcamera.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.blur
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -168,3 +169,13 @@ fun Empty(icon: ImageVector, text: String) {
         }
     }
 }
+
+/** Applies "Show last photo preview": blurred where Android can blur (12+), otherwise the picture isn't drawn. */
+fun io.github.lin8x.fluidcamera.ThumbMode.draws() = when (this) {
+    io.github.lin8x.fluidcamera.ThumbMode.SHOW -> true
+    io.github.lin8x.fluidcamera.ThumbMode.BLUR -> android.os.Build.VERSION.SDK_INT >= 31
+    io.github.lin8x.fluidcamera.ThumbMode.HIDE -> false
+}
+
+fun Modifier.thumbBlur(mode: io.github.lin8x.fluidcamera.ThumbMode): Modifier =
+    if (mode == io.github.lin8x.fluidcamera.ThumbMode.BLUR) this.then(Modifier.blur(14.dp)) else this

@@ -36,6 +36,9 @@ import io.github.lin8x.fluidcamera.ui.BackgroundCapturesScreen
 import io.github.lin8x.fluidcamera.ui.BackgroundSettingsScreen
 import io.github.lin8x.fluidcamera.ui.CameraScreen
 import io.github.lin8x.fluidcamera.ui.CameraTheme
+import io.github.lin8x.fluidcamera.ui.LockGate
+import io.github.lin8x.fluidcamera.ui.LockSetupScreen
+import androidx.compose.runtime.Composable
 import io.github.lin8x.fluidcamera.ui.FluidTheme
 import io.github.lin8x.fluidcamera.ui.ReviewScreen
 import io.github.lin8x.fluidcamera.ui.SettingsScreen
@@ -61,12 +64,19 @@ sealed interface Screen {
     data object About : Screen
     data class BgSettings(val kind: BgKind) : Screen
     data object BgCaptures : Screen
+    /** The Background lock, asked for before switching to Background mode. */
+    data object BgUnlock : Screen
+    data class LockSetup(val area: LockArea, val kind: LockKind) : Screen
+    /** Unlock only (from Settings), then back. */
+    data class Unlock(val area: LockArea) : Screen
 }
 
 class MainActivity : ComponentActivity() {
     private lateinit var camera: CameraController
     private val stack = mutableStateListOf<Screen>(Screen.Camera)
     private var pendingBg: BgKind? = null
+    /** Set when an intent asked for a particular mode, so onStart doesn't switch to Photo. */
+    private var keepModeOnce = false
 
     private val askCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         camera.hasCameraPermission = it
@@ -88,6 +98,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         camera = CameraController(this, this)
+        camera.onNeedBgUnlock = { push(Screen.BgUnlock) }
         lifecycleScope.launch(Dispatchers.Main) { camera.probe() }
         handle(intent)
         if (!camera.hasCameraPermission && intent?.hasExtra(EXTRA_ASK_BG) != true) askCamera.launch(Manifest.permission.CAMERA)
@@ -112,13 +123,18 @@ class MainActivity : ComponentActivity() {
                             onNeedMic = { askMic.launch(Manifest.permission.RECORD_AUDIO) },
                             onNeedNotifications = { if (android.os.Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) })
                     }
-                    Screen.Review -> CameraTheme { ReviewScreen(onBack = ::pop) }
-                    Screen.Settings -> FluidTheme { SettingsScreen(onBack = ::pop, onBackground = { push(Screen.BgSettings(camera.bgKind)) }, onAbout = { push(Screen.About) }) }
+                    Screen.Review -> LockGate(LockArea.PHOTOS, onBack = ::pop) { CameraTheme { ReviewScreen(onBack = ::pop) } }
+                    Screen.Settings -> FluidTheme { SettingsScreen(onBack = ::pop, onBackground = { push(Screen.BgSettings(camera.bgKind)) }, onAbout = { push(Screen.About) }, onSetLock = { a, k -> push(Screen.LockSetup(a, k)) }, onUnlock = { push(Screen.Unlock(it)) }) }
                     Screen.About -> FluidTheme { AboutScreen(onBack = ::pop) }
-                    is Screen.BgSettings -> FluidTheme {
+                    is Screen.BgSettings -> BgGate(whole = true) { FluidTheme {
                         BackgroundSettingsScreen(s.kind, onBack = ::pop, onCaptures = { push(Screen.BgCaptures) }, onStart = { k -> startBg(k) })
+                    } }
+                    Screen.BgCaptures -> BgGate(whole = false) { FluidTheme { BackgroundCapturesScreen(onBack = ::pop) } }
+                    Screen.BgUnlock -> LockGate(LockArea.BACKGROUND, onBack = ::pop) {
+                        LaunchedEffect(Unit) { pop(); camera.selectMode(Mode.BACKGROUND) }
                     }
-                    Screen.BgCaptures -> FluidTheme { BackgroundCapturesScreen(onBack = ::pop) }
+                    is Screen.LockSetup -> LockSetupScreen(s.area, s.kind) { pop() }
+                    is Screen.Unlock -> LockGate(s.area, onBack = ::pop) { LaunchedEffect(Unit) { pop() } }
                 }
             }
             // The camera runs only while its screen shows: Settings, Review and the rest release it.
@@ -126,6 +142,12 @@ class MainActivity : ComponentActivity() {
             val bg by BgState.status.collectAsState()
             LaunchedEffect(bg == null) { if (bg != null) { camera.rig.unbind(); camera.bound = false } }
         }
+    }
+
+    /** Background captures always use the Background lock; Background settings only with "Lock Background mode". */
+    @Composable
+    private fun BgGate(whole: Boolean, content: @Composable () -> Unit) {
+        if (!whole || Prefs.get(this).lockBgMode) LockGate(LockArea.BACKGROUND, onBack = ::pop, content = content) else content()
     }
 
     private fun push(s: Screen) { if (stack.last() != s) stack.add(s) }
@@ -151,13 +173,35 @@ class MainActivity : ComponentActivity() {
     private fun handle(i: Intent?) {
         i ?: return
         i.getStringExtra(EXTRA_ASK_BG)?.let { k -> runCatching { BgKind.valueOf(k) }.getOrNull()?.let { startBg(it) } }
-        if (i.getBooleanExtra(EXTRA_OPEN_BG_SETTINGS, false)) { stack.clear(); stack += Screen.Camera; stack += Screen.BgSettings(camera.bgKind) }
+        if (i.getBooleanExtra(EXTRA_OPEN_BG_SETTINGS, false)) { keepModeOnce = true; stack.clear(); stack += Screen.Camera; stack += Screen.BgSettings(camera.bgKind) }
         if (i.getBooleanExtra(EXTRA_OPEN_ABOUT, false)) { stack.clear(); stack += Screen.Camera; stack += Screen.Settings; stack += Screen.About }
         i.getStringExtra(EXTRA_OPEN_BG)?.let { k ->
-            stack.clear(); stack += Screen.Camera
+            stack.clear(); stack += Screen.Camera; keepModeOnce = true
             runCatching { BgKind.valueOf(k) }.getOrNull()?.let { camera.selectCategory(if (it == BgKind.VIDEO) Category.VIDEO else Category.PHOTO); camera.selectMode(Mode.BACKGROUND) }
         }
         i.removeExtra(EXTRA_ASK_BG); i.removeExtra(EXTRA_OPEN_BG); i.removeExtra(EXTRA_OPEN_ABOUT); i.removeExtra(EXTRA_OPEN_BG_SETTINGS)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val p = Prefs.get(this)
+        if (camera.sentToSettings) { camera.sentToSettings = false; return }
+        if (keepModeOnce) keepModeOnce = false
+        else if (p.openToPhoto && stack.last() == Screen.Camera) camera.resetToPhoto()
+        if (p.lockBgMode && !Lock.isOpen(this, LockArea.BACKGROUND)) camera.leaveBackground()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Leaving FluidCamera (another app, home, or the screen turning off) locks everything again.
+        if (camera.sentToSettings) return
+        Lock.lockAll()
+        camera.hideBackgroundAgain()
+        val locked = stack.indexOfFirst { s -> s == Screen.Review || s == Screen.BgCaptures || s is Screen.BgSettings || s == Screen.BgUnlock || s is Screen.Unlock || s is Screen.LockSetup }
+        if (locked > 0 && (Lock.kind(this, LockArea.PHOTOS) != LockKind.OFF || Lock.kind(this, LockArea.BACKGROUND) != LockKind.OFF)) {
+            // Don't leave a protected screen showing in the recent apps view.
+            while (stack.size > locked) stack.removeAt(stack.lastIndex)
+        }
     }
 
     override fun onResume() { super.onResume(); camera.onResume() }

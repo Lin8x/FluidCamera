@@ -291,10 +291,11 @@ private fun kindLabel(f: File) = stringResource(when (f.extension) { "mp4" -> R.
 @Composable
 private fun Cell(f: File, modifier: Modifier, onClick: () -> Unit) {
     val ctx = LocalContext.current
-    val bmp by produceState<Bitmap?>(null, f) { value = withContext(Dispatchers.IO) { Media.thumbnail(ctx, Uri.fromFile(f), 240) } }
+    val mode = remember { Prefs.get(ctx).thumbBg }
+    val bmp by produceState<Bitmap?>(null, f) { if (mode.draws()) value = withContext(Dispatchers.IO) { Media.thumbnail(ctx, Uri.fromFile(f), 240) } }
     Box(modifier.aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(onClick = onClick),
         contentAlignment = Alignment.Center) {
-        bmp?.let { Image(it.asImageBitmap(), kindLabel(f), Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        bmp?.let { Image(it.asImageBitmap(), kindLabel(f), Modifier.fillMaxSize().thumbBlur(mode), contentScale = ContentScale.Crop) }
             ?: Icon(if (f.extension == "m4a") Icons.Filled.GraphicEq else Icons.Filled.PhotoCamera, kindLabel(f))
         if (f.extension == "mp4") Icon(Icons.Filled.Videocam, null, tint = Color.White, modifier = Modifier.align(Alignment.BottomStart).padding(6.dp).size(16.dp))
     }

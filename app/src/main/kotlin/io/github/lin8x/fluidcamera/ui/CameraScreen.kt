@@ -21,6 +21,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -109,6 +110,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -536,6 +538,7 @@ private fun Dial(z: Float, min: Float, max: Float, stops: List<Float>) {
 
 @Composable
 private fun ModeStrip(c: CameraController) {
+    val bgLabel = Prefs.get(androidx.compose.ui.platform.LocalContext.current).bgName.ifBlank { null }
     val view = LocalView.current
     val modes = c.modes
     val state = rememberLazyListState()
@@ -544,7 +547,7 @@ private fun ModeStrip(c: CameraController) {
         verticalAlignment = Alignment.CenterVertically) {
         itemsIndexed(modes) { _, m ->
             val on = m == c.mode
-            val label = stringResource(when (m) { Mode.NIGHT -> R.string.mode_night; Mode.PORTRAIT -> R.string.mode_portrait; Mode.NORMAL -> R.string.mode_normal; Mode.BACKGROUND -> R.string.mode_background })
+            val label = stringResource(when (m) { Mode.NIGHT -> R.string.mode_night; Mode.PORTRAIT -> R.string.mode_portrait; Mode.NORMAL -> R.string.mode_normal; Mode.BACKGROUND -> R.string.mode_background }).let { if (m == Mode.BACKGROUND) bgLabel ?: it else it }
             Text(label, color = if (on) Brand.accentOnDark else Color.White.copy(alpha = if (c.recording) .35f else .85f),
                 fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp,
                 modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on && m == Mode.BACKGROUND) Color.White.copy(alpha = .12f) else Color.Transparent)
@@ -564,8 +567,19 @@ private fun CategorySwitch(c: CameraController) {
                 val bgc by animateColorAsState(if (on) Color.White else Color.Transparent, label = "cat")
                 Text(stringResource(if (cat == Category.PHOTO) R.string.photo else R.string.video),
                     color = if (on) Color.Black else Color.White.copy(alpha = .75f), fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(bgc).clickable(enabled = !c.recording) { view.tick(); c.selectCategory(cat) }
-                        .padding(horizontal = 22.dp, vertical = 8.dp).semantics { selected = on; role = Role.Tab })
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(bgc).pointerInput(c.recording) {
+                        // Tap: switch. Hold for a second: open Background mode when it's hidden.
+                        if (c.recording) return@pointerInput
+                        awaitEachGesture {
+                            awaitFirstDown()
+                            val up = withTimeoutOrNull(1000) { waitForUpOrCancellation() }
+                            if (up == null) {
+                                if (Prefs.get(view.context).hideBg) { view.tick(strong = true); c.revealBackground() }
+                                waitForUpOrCancellation()
+                            } else { view.tick(); c.selectCategory(cat) }
+                        }
+                    }
+                        .padding(horizontal = 22.dp, vertical = 8.dp).semantics { selected = on; role = Role.Tab; onClick { c.selectCategory(cat); true } })
             }
         }
     }
@@ -576,7 +590,8 @@ private fun Thumb(c: CameraController, rot: Float, onClick: () -> Unit) {
     Box(Modifier.size(52.dp).rotate(rot).clip(CircleShape).border(2.dp, Color.White.copy(alpha = .85f), CircleShape).background(Color.White.copy(alpha = .1f))
         .clickable(onClick = onClick).semantics { role = Role.Button }, contentAlignment = Alignment.Center) {
         val t = c.lastThumb
-        if (t != null && !c.background) Image(t.asImageBitmap(), stringResource(R.string.last_capture), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        val mode = Prefs.get(androidx.compose.ui.platform.LocalContext.current).thumbMain
+        if (t != null && !c.background && mode.draws()) Image(t.asImageBitmap(), stringResource(R.string.last_capture), Modifier.fillMaxSize().thumbBlur(mode), contentScale = ContentScale.Crop)
         else Icon(Icons.Filled.PhotoLibrary, stringResource(if (c.background) R.string.captures else R.string.last_capture), tint = Color.White)
     }
 }

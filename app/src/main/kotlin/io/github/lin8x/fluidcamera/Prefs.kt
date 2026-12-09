@@ -106,6 +106,30 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("swipeModes", true)
         set(v) = sp.edit { putBoolean("swipeModes", v) }
 
+    // Lock and privacy
+    var thumbMain: ThumbMode
+        get() = enumOf("thumbMain", ThumbMode.SHOW)
+        set(v) = sp.edit { putString("thumbMain", v.name) }
+    var thumbBg: ThumbMode
+        get() = enumOf("thumbBg", ThumbMode.SHOW)
+        set(v) = sp.edit { putString("thumbBg", v.name) }
+    /** Background mode as a whole (switching to it, its settings, its captures) needs the Background lock. */
+    var lockBgMode: Boolean
+        get() = sp.getBoolean("lockBgMode", false)
+        set(v) = sp.edit { putBoolean("lockBgMode", v) }
+    /** What Background mode is called in the mode row ("" = the default name). */
+    var bgName: String
+        get() = sp.getString("bgName", "") ?: ""
+        set(v) = sp.edit { putString("bgName", v.take(16)) }
+    /** Hidden from the mode rows and Settings; a 1-second hold on the Photo/Video switch reveals it. */
+    var hideBg: Boolean
+        get() = sp.getBoolean("hideBg", false)
+        set(v) = sp.edit { putBoolean("hideBg", v) }
+    /** True: every launch and return lands on Photo > Normal. False: the last used mode. */
+    var openToPhoto: Boolean
+        get() = sp.getBoolean("openToPhoto", true)
+        set(v) = sp.edit { putBoolean("openToPhoto", v) }
+
     // Camera screen
     var grid: Boolean
         get() = sp.getBoolean("grid", false)

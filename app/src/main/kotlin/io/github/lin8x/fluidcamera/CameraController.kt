@@ -84,7 +84,17 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     val lensFront get() = if (background) prefs.bg(bgKind).front else front
     val modes: List<Mode> get() = buildList {
         if (category == Category.PHOTO) { if (hasNight) add(Mode.NIGHT); if (hasPortrait) add(Mode.PORTRAIT) }
-        add(Mode.NORMAL); add(Mode.BACKGROUND)
+        add(Mode.NORMAL)
+        if (!prefs.hideBg || bgRevealed || mode == Mode.BACKGROUND) add(Mode.BACKGROUND)
+    }
+    /** A hidden Background mode was revealed by the hold gesture (until FluidCamera leaves the screen). */
+    var bgRevealed by mutableStateOf(false)
+
+    /** The hold gesture on the Photo/Video switch: opens a hidden Background mode (asking for its lock if set). */
+    fun revealBackground() {
+        if (recording) return
+        if (prefs.lockBgMode && !Lock.isOpen(context, LockArea.BACKGROUND)) { onNeedBgUnlock?.invoke(); return }
+        bgRevealed = true; selectMode(Mode.BACKGROUND)
     }
 
     private var bindJob: Job? = null
@@ -223,12 +233,34 @@ class CameraController(private val context: Context, private val owner: Lifecycl
         rebind()
     }
 
+    /** We just sent the user to Android's overlay setting: coming back shouldn't relock or switch modes. */
+    var sentToSettings = false
+
+    /** Called instead of switching to Background mode while that mode is locked. */
+    var onNeedBgUnlock: (() -> Unit)? = null
+
     fun selectMode(m: Mode) {
         if (recording || m == mode) return
+        if (m == Mode.BACKGROUND && prefs.lockBgMode && !Lock.isOpen(context, LockArea.BACKGROUND)) { onNeedBgUnlock?.invoke(); return }
+        if (m == Mode.BACKGROUND) bgRevealed = true
         mode = m
         if (m == Mode.BACKGROUND) { torch = false }
         rebind()
     }
+
+    /** Back to Photo > Normal ("When the camera opens: Photo camera"). */
+    fun resetToPhoto() {
+        if (recording) return
+        val changed = category != Category.PHOTO || mode != Mode.NORMAL
+        category = Category.PHOTO; prefs.lastCategory = "photo"; mode = Mode.NORMAL; dual = false
+        if (changed) rebind()
+    }
+
+    /** Leaves Background mode without asking (used when it locks again). */
+    fun leaveBackground() { if (mode == Mode.BACKGROUND && !recording) { mode = Mode.NORMAL; rebind() } }
+
+    /** On leaving the app: a hidden Background mode hides again. */
+    fun hideBackgroundAgain() { bgRevealed = false; if (prefs.hideBg) leaveBackground() }
 
     /** Swipe on the viewfinder: the next or previous sub-mode, then across to the other switch. */
     fun swipe(dir: Int) {
@@ -300,6 +332,7 @@ class CameraController(private val context: Context, private val owner: Lifecycl
         if (d.usesCamera && d.overlay != Overlay.OFF && !android.provider.Settings.canDrawOverlays(context)) {
             // The floating preview needs "Display over other apps". Send the user there; they press the shutter again after.
             notice = R.string.notice_overlay_permission
+            sentToSettings = true
             runCatching {
                 context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                     android.net.Uri.parse("package:${context.packageName}")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
