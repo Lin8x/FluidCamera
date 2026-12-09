@@ -274,7 +274,10 @@ private fun Viewfinder(c: CameraController, bgRunning: Boolean, onBgSettings: ()
     val flash = remember { Animatable(0f) }
     LaunchedEffect(c.shutterTick) { if (c.shutterTick > 0) { flash.snapTo(.85f); flash.animateTo(0f, tween(220)) } }
     val swipeEnabled = Prefs.get(view.context).swipeModes
-    Box(Modifier.aspectRatio(ratio, matchHeightConstraintsFirst = true).clip(RoundedCornerShape(if (ratio > 0.6f) 0.dp else 12.dp)).clipToBounds()) {
+    // Photos: full screen width at the chosen ratio (what you see is what you get). Video and Background: fill the
+    // whole viewfinder area, cropped at the edges, instead of shrinking to a narrow 9:16 strip.
+    val frame = if (c.video || c.background) Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(ratio)
+    Box(frame.clipToBounds()) {
         AndroidView(
             factory = { ctx ->
                 PreviewView(ctx).apply {

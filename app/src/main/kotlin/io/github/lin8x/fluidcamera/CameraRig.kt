@@ -26,6 +26,7 @@ import androidx.camera.core.UseCaseGroup
 import androidx.camera.core.ViewPort
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.extensions.ExtensionMode
 import androidx.camera.extensions.ExtensionsManager
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -147,6 +148,10 @@ class CameraRig(private val context: Context) {
         }
         runCatching { return bindSingle(p, owner, cfg, photoInVideo = true) }
             .onFailure { Log.w(TAG, "Bind failed, trying without photos during video", it) }
+        if (cfg.extension != ExtensionMode.NONE) {
+            runCatching { return bindSingle(p, owner, cfg.copy(extension = ExtensionMode.NONE), photoInVideo = true) }
+                .onFailure { Log.w(TAG, "Bind without the extension failed too", it) }
+        }
         return bindSingle(p, owner, cfg, photoInVideo = false)
     }
 
@@ -159,9 +164,13 @@ class CameraRig(private val context: Context) {
         val cases = mutableListOf<UseCase>()
         cfg.preview?.let { sp -> cases += Preview.Builder().setResolutionSelector(res).build().also { it.surfaceProvider = sp } }
         val wantPhoto = cfg.photo && (!cfg.video || photoInVideo)
+        // Photos: the largest size the sensor gives third-party apps at this ratio, best-quality processing, JPEG 95.
+        val photoRes = ResolutionSelector.Builder().setAspectRatioStrategy(ratio)
+            .setResolutionStrategy(ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY).build()
         val ic = if (wantPhoto) ImageCapture.Builder()
-            .setResolutionSelector(res)
-            .setCaptureMode(if (cfg.fastShutter && !cfg.video) ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY else ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+            .setResolutionSelector(photoRes)
+            .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+            .setJpegQuality(95)
             .setTargetRotation(cfg.targetRotation)
             .build() else null
         ic?.let { cases += it }

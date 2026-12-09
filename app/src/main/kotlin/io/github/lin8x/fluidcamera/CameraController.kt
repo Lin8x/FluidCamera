@@ -138,7 +138,12 @@ class CameraController(private val context: Context, private val owner: Lifecycl
             val pv = previewView ?: return@launch
             if (!hasCameraPermission) return@launch
             if (BgState.running) { rig.unbind(); bound = false; return@launch }
-            val ext = when (mode) { Mode.NIGHT -> ExtensionMode.NIGHT; Mode.PORTRAIT -> ExtensionMode.BOKEH; else -> ExtensionMode.NONE }
+            val ext = when (mode) {
+                Mode.NIGHT -> ExtensionMode.NIGHT
+                Mode.PORTRAIT -> ExtensionMode.BOKEH
+                // Normal photos use the phone's own HDR processing where it offers it (Pixel does, without Play Services).
+                else -> if (!video && !background && rig.extensionAvailable(ExtensionMode.HDR, front)) ExtensionMode.HDR else ExtensionMode.NONE
+            }
             val v = video && !background
             // In Background mode the preview shows the saved background camera and zoom.
             val bgd = if (background) prefs.bg(bgKind) else null
@@ -292,6 +297,15 @@ class CameraController(private val context: Context, private val owner: Lifecycl
         if (d.usesCamera && !granted(Manifest.permission.CAMERA)) return
         if (kind == BgKind.VIDEO && (d.mic || !d.usesCamera) && !granted(Manifest.permission.RECORD_AUDIO)) { onNeedMic(); return }
         if (android.os.Build.VERSION.SDK_INT >= 33 && !granted(Manifest.permission.POST_NOTIFICATIONS)) onNeedNotifications()
+        if (d.usesCamera && d.overlay != Overlay.OFF && !android.provider.Settings.canDrawOverlays(context)) {
+            // The floating preview needs "Display over other apps". Send the user there; they press the shutter again after.
+            notice = R.string.notice_overlay_permission
+            runCatching {
+                context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    android.net.Uri.parse("package:${context.packageName}")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            return
+        }
         rig.unbind(); bound = false
         BackgroundCaptureService.start(context, kind)
     }

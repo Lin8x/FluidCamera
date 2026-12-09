@@ -55,7 +55,7 @@ data class BgDefaults(
     val stopBatteryPercent: Int = 15,
     val stopFreeGb: Int = 1,
     val feedback: Feedback = Feedback.VIBRATE,
-    val overlay: Overlay = Overlay.OFF,
+    val overlay: Overlay = Overlay.TINY,
 ) {
     val usesCamera get() = camera != BgCamera.AUDIO_ONLY
     val front get() = camera == BgCamera.FRONT
@@ -123,7 +123,7 @@ class Prefs(context: Context) {
         get() = sp.getInt("timer", 0)
         set(v) = sp.edit { putInt("timer", v) }
     var videoQuality: VideoQuality
-        get() = enumOf("videoQuality", VideoQuality.FHD)
+        get() = enumOf("videoQuality", VideoQuality.UHD)
         set(v) = sp.edit { putString("videoQuality", v.name) }
     var mic: Boolean
         get() = sp.getBoolean("mic", true)

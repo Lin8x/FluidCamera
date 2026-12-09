@@ -81,6 +81,7 @@
     <string name="bg_loop_sub">Keeps only the newest part, deleting older files</string>
     <string name="bg_split">Split files</string>
     <string name="bg_overlay">Floating preview</string>
+    <string name="notice_overlay_permission">Allow \"Display over other apps\" for the floating preview, then press the button again</string>
     <string name="bg_overlay_needs">Needs \"Display over other apps\"</string>
     <string name="bg_feedback">Start and stop feedback</string>
     <string name="bg_stop_after">Stop after</string>
