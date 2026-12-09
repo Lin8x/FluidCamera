@@ -1,7 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112" viewBox="0 0 108 108" role="img" aria-label="FluidCamera logo">
-  <rect width="108" height="108" rx="24" fill="#0C1112"/>
-  <path fill="#5FD4D0" fill-rule="evenodd" d="M54 30a24 24 0 1 0 0 48a24 24 0 1 0 0-48zM54 36a18 18 0 1 1 0 36a18 18 0 1 1 0-36z"/>
-  <circle cx="54" cy="54" r="11" fill="#5FD4D0"/>
-  <circle cx="50" cy="49" r="3.5" fill="#0C1112"/>
-  <circle cx="72" cy="36" r="3" fill="#FF4B3E"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <defs>
+    <radialGradient id="bg" cx="38" cy="26" r="92" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2B3438"/><stop offset="1" stop-color="#090D0F"/>
+    </radialGradient>
+    <linearGradient id="bezel" x1="54" y1="26" x2="54" y2="82" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F1F5F6"/><stop offset="0.5" stop-color="#A9B3B7"/><stop offset="1" stop-color="#4E575B"/>
+    </linearGradient>
+    <radialGradient id="glass" cx="48" cy="47" r="27" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7FEAE5"/><stop offset="0.38" stop-color="#2BB3AE"/><stop offset="0.75" stop-color="#0B4A4B"/><stop offset="1" stop-color="#041516"/>
+    </radialGradient>
+    <radialGradient id="iris" cx="52" cy="52" r="10" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0E3536"/><stop offset="1" stop-color="#020707"/>
+    </radialGradient>
+  </defs>
+  <rect width="108" height="108" rx="24" fill="url(#bg)"/>
+  <circle cx="54" cy="54" r="28" fill="url(#bezel)"/>
+  <circle cx="54" cy="54" r="25.2" fill="#0A1012"/>
+  <circle cx="54" cy="54" r="22.6" fill="url(#glass)"/>
+  <circle cx="54" cy="54" r="14.2" fill="none" stroke="#9FF2EE" stroke-opacity="0.28" stroke-width="0.9"/>
+  <circle cx="54" cy="54" r="9.6" fill="url(#iris)"/>
+  <circle cx="45.2" cy="44.6" r="4.2" fill="#FFFFFF" fill-opacity="0.85"/>
+  <circle cx="62.8" cy="63.4" r="1.7" fill="#A8F7F3" fill-opacity="0.75"/>
 </svg>
