@@ -1,0 +1,5 @@
+- Lock your taken photos with a PIN or password, with fingerprint or face on top
+- A separate lock for Background captures, and an option to lock Background mode entirely
+- Rename Background mode, or hide it (hold the Photo/Video switch for a second to get back in)
+- Show, blur or hide the last photo preview, and the Background capture previews
+- Choose whether the camera always opens on Photo or on the last used mode
