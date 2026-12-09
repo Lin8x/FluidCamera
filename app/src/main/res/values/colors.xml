@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="accent">#5FD4D0</color>
+    <color name="rec">#FF4B3E</color>
+    <color name="widget_bg">#E6172021</color>
+    <color name="widget_ink">#FFE2EBEA</color>
+    <color name="widget_chip">#26FFFFFF</color>
+    <color name="ic_bg">#0C1112</color>
+</resources>

@@ -1,0 +1,220 @@
+package io.github.lin8x.fluidcamera
+
+import android.Manifest
+import android.app.Application
+import android.content.ComponentCallbacks2
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.os.StrictMode
+import android.view.KeyEvent
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.snapshotFlow
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import io.github.lin8x.fluidcamera.ui.AboutScreen
+import io.github.lin8x.fluidcamera.ui.BackgroundCapturesScreen
+import io.github.lin8x.fluidcamera.ui.BackgroundSettingsScreen
+import io.github.lin8x.fluidcamera.ui.CameraScreen
+import io.github.lin8x.fluidcamera.ui.CameraTheme
+import io.github.lin8x.fluidcamera.ui.FluidTheme
+import io.github.lin8x.fluidcamera.ui.ReviewScreen
+import io.github.lin8x.fluidcamera.ui.SettingsScreen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+class FluidCameraApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        if (BuildConfig.DEBUG) {
+            StrictMode.setThreadPolicy(StrictMode.ThreadPolicy.Builder().detectAll().penaltyLog().build())
+            StrictMode.setVmPolicy(StrictMode.VmPolicy.Builder().detectLeakedClosableObjects().detectActivityLeaks().penaltyLog().build())
+        }
+        // Warm the settings file off the main thread, so the first screen doesn't wait for disk.
+        Thread { Prefs.get(this).sp.all; Updates.schedule(this) }.apply { priority = Thread.MIN_PRIORITY }.start()
+    }
+}
+
+sealed interface Screen {
+    data object Camera : Screen
+    data object Review : Screen
+    data object Settings : Screen
+    data object About : Screen
+    data class BgSettings(val kind: BgKind) : Screen
+    data object BgCaptures : Screen
+}
+
+class MainActivity : ComponentActivity() {
+    private lateinit var camera: CameraController
+    private val stack = mutableStateListOf<Screen>(Screen.Camera)
+    private var pendingBg: BgKind? = null
+
+    private val askCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        camera.hasCameraPermission = it
+        if (it) { camera.probe(); camera.rebind() }
+    }
+    private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (!ok) camera.mic = false
+        pendingBg?.let { k -> pendingBg = null; if (ok || Prefs.get(this).bg(k).let { it.usesCamera && !it.mic }) camera.startBackground(k, {}, {}) }
+    }
+    private val askMany = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
+        camera.hasCameraPermission = camera.granted(Manifest.permission.CAMERA)
+        pendingBg?.let { k -> pendingBg = null; if (!Surfaces.needsPermission(this, k)) camera.startBackground(k, {}, {}) }
+        if (res.isNotEmpty()) camera.rebind()
+    }
+    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0))
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        camera = CameraController(this, this)
+        lifecycleScope.launch(Dispatchers.Main) { camera.probe() }
+        handle(intent)
+        if (!camera.hasCameraPermission && intent?.hasExtra(EXTRA_ASK_BG) != true) askCamera.launch(Manifest.permission.CAMERA)
+        lifecycleScope.launch { BgState.status.collect { if (it == null) camera.rebind() } }
+
+        setContent {
+            val screen = stack.last()
+            BackHandler(stack.size > 1) { stack.removeAt(stack.lastIndex) }
+            AnimatedContent(screen, transitionSpec = {
+                // Into and out of the camera: an instant cut, so the live preview never animates (cheapest, snappiest).
+                if (targetState == Screen.Camera || initialState == Screen.Camera) EnterTransition.None togetherWith ExitTransition.None
+                else (slideInHorizontally(tween(220)) { it / 4 } + fadeIn(tween(220))) togetherWith fadeOut(tween(150))
+            }, label = "nav") { s ->
+                when (s) {
+                    Screen.Camera -> CameraTheme {
+                        CameraScreen(camera,
+                            onSettings = { push(Screen.Settings) },
+                            onReview = { push(Screen.Review) },
+                            onBgSettings = { push(Screen.BgSettings(it)) },
+                            onBgCaptures = { push(Screen.BgCaptures) },
+                            onAllowCamera = { askCamera.launch(Manifest.permission.CAMERA) },
+                            onNeedMic = { askMic.launch(Manifest.permission.RECORD_AUDIO) },
+                            onNeedNotifications = { if (android.os.Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) })
+                    }
+                    Screen.Review -> CameraTheme { ReviewScreen(onBack = ::pop) }
+                    Screen.Settings -> FluidTheme { SettingsScreen(onBack = ::pop, onBackground = { push(Screen.BgSettings(camera.bgKind)) }, onAbout = { push(Screen.About) }) }
+                    Screen.About -> FluidTheme { AboutScreen(onBack = ::pop) }
+                    is Screen.BgSettings -> FluidTheme {
+                        BackgroundSettingsScreen(s.kind, onBack = ::pop, onCaptures = { push(Screen.BgCaptures) }, onStart = { k -> startBg(k) })
+                    }
+                    Screen.BgCaptures -> FluidTheme { BackgroundCapturesScreen(onBack = ::pop) }
+                }
+            }
+            // The camera runs only while its screen shows: Settings, Review and the rest release it.
+            LaunchedEffect(screen == Screen.Camera) { if (screen != Screen.Camera) { camera.rig.unbind(); camera.bound = false; camera.torch = false } }
+            val bg by BgState.status.collectAsState()
+            LaunchedEffect(bg == null) { if (bg != null) { camera.rig.unbind(); camera.bound = false } }
+        }
+    }
+
+    private fun push(s: Screen) { if (stack.last() != s) stack.add(s) }
+    private fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
+
+    private fun startBg(kind: BgKind) {
+        val need = mutableListOf<String>()
+        val d = Prefs.get(this).bg(kind)
+        fun no(p: String) = ContextCompat.checkSelfPermission(this, p) != PackageManager.PERMISSION_GRANTED
+        if (d.usesCamera && no(Manifest.permission.CAMERA)) need += Manifest.permission.CAMERA
+        if (kind == BgKind.VIDEO && (d.mic || !d.usesCamera) && no(Manifest.permission.RECORD_AUDIO)) need += Manifest.permission.RECORD_AUDIO
+        if (android.os.Build.VERSION.SDK_INT >= 33 && no(Manifest.permission.POST_NOTIFICATIONS)) need += Manifest.permission.POST_NOTIFICATIONS
+        if (need.any { it != Manifest.permission.POST_NOTIFICATIONS }) { pendingBg = kind; askMany.launch(need.toTypedArray()); return }
+        if (need.isNotEmpty()) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        camera.startBackground(kind, {}, {})
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handle(intent)
+    }
+
+    private fun handle(i: Intent?) {
+        i ?: return
+        i.getStringExtra(EXTRA_ASK_BG)?.let { k -> runCatching { BgKind.valueOf(k) }.getOrNull()?.let { startBg(it) } }
+        if (i.getBooleanExtra(EXTRA_OPEN_BG_SETTINGS, false)) { stack.clear(); stack += Screen.Camera; stack += Screen.BgSettings(camera.bgKind) }
+        if (i.getBooleanExtra(EXTRA_OPEN_ABOUT, false)) { stack.clear(); stack += Screen.Camera; stack += Screen.Settings; stack += Screen.About }
+        i.getStringExtra(EXTRA_OPEN_BG)?.let { k ->
+            stack.clear(); stack += Screen.Camera
+            runCatching { BgKind.valueOf(k) }.getOrNull()?.let { camera.selectCategory(if (it == BgKind.VIDEO) Category.VIDEO else Category.PHOTO); camera.selectMode(Mode.BACKGROUND) }
+        }
+        i.removeExtra(EXTRA_ASK_BG); i.removeExtra(EXTRA_OPEN_BG); i.removeExtra(EXTRA_OPEN_ABOUT); i.removeExtra(EXTRA_OPEN_BG_SETTINGS)
+    }
+
+    override fun onResume() { super.onResume(); camera.onResume() }
+    override fun onPause() { camera.onPause(); super.onPause() }
+    override fun onDestroy() { camera.close(); super.onDestroy() }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) camera.lastThumb = null
+    }
+
+    private val onCamera get() = stack.last() == Screen.Camera
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (onCamera && (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN && Prefs.get(this).volumeLong != LongPressAction.NOTHING) {
+                event.startTracking() // long press starts background capture; short press acts on key up
+                return true
+            }
+            if (event.repeatCount == 0 && camera.volumeKey(up = keyCode == KeyEvent.KEYCODE_VOLUME_UP)) return true
+            if (Prefs.get(this).volumeKeys != VolumeAction.VOLUME || BgState.running) return true
+        }
+        if (onCamera && (keyCode == KeyEvent.KEYCODE_CAMERA || keyCode == KeyEvent.KEYCODE_HEADSETHOOK) && event.repeatCount == 0) {
+            camera.shutter({ askMic.launch(Manifest.permission.RECORD_AUDIO) }, {}); return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyLongPress(keyCode: Int, event: KeyEvent): Boolean {
+        if (onCamera && keyCode == KeyEvent.KEYCODE_VOLUME_DOWN && !BgState.running) {
+            when (Prefs.get(this).volumeLong) {
+                LongPressAction.BG_VIDEO -> startBg(BgKind.VIDEO)
+                LongPressAction.BG_PHOTO -> startBg(BgKind.PHOTO)
+                LongPressAction.NOTHING -> return false
+            }
+            window.decorView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            return true
+        }
+        return super.onKeyLongPress(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (onCamera && keyCode == KeyEvent.KEYCODE_VOLUME_DOWN && Prefs.get(this).volumeLong != LongPressAction.NOTHING) {
+            if (event.isTracking && !event.isCanceled) {
+                if (!camera.volumeKey(up = false)) {
+                    getSystemService(android.media.AudioManager::class.java).adjustVolume(android.media.AudioManager.ADJUST_LOWER, android.media.AudioManager.FLAG_SHOW_UI)
+                }
+            }
+            return true
+        }
+        return super.onKeyUp(keyCode, event)
+    }
+
+    companion object {
+        const val EXTRA_ASK_BG = "ask_bg"
+        const val EXTRA_OPEN_BG = "open_bg"
+        const val EXTRA_OPEN_ABOUT = "open_about"
+        const val EXTRA_OPEN_BG_SETTINGS = "open_bg_settings"
+    }
+}

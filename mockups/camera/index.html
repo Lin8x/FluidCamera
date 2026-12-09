@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FluidCamera mockup</title>
+<meta name="claude:search" content="A clickable mockup of FluidCamera, a privacy-focused open source Android camera app, shown in a phone frame with a guide beside it. Try the viewfinder, capture modes such as motion photos, GIF, panorama, night and pro, a background recorder with presets, an encrypted vault with a PIN pad, and settings. Like a stock Android camera app prototype.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400,0..1,0&display=block">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<defs>
+  <linearGradient id="gSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#78b2e6"/><stop offset=".72" stop-color="#f4d6b4"/><stop offset="1" stop-color="#f7c497"/></linearGradient>
+  <linearGradient id="gWater" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e5b48a"/><stop offset=".25" stop-color="#66a0c6"/><stop offset="1" stop-color="#2c6a90"/></linearGradient>
+  <linearGradient id="gGround" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b7b45"/><stop offset="1" stop-color="#33492a"/></linearGradient>
+  <filter id="fBlur" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="4"/></filter>
+  <filter id="fPeak"><feDropShadow dx="0" dy="0" stdDeviation="1.2" flood-color="#ff3b8a"/></filter>
+  <path id="pine" d="M0 0 L-14 30 H-6 L-18 56 H-4 V66 H4 V56 H18 L6 30 H14Z" fill="#24402c"/>
+  <g id="bg">
+    <rect x="-200" y="0" width="700" height="262" fill="url(#gSky)"/>
+    <circle cx="210" cy="150" r="26" fill="#fff1c9" opacity=".95"/>
+    <polygon points="-200,230 -120,150 -60,200 10,130 80,205 140,160 200,215 260,140 330,200 400,155 500,225 500,262 -200,262" fill="#8a9fc0"/>
+    <polygon points="-200,250 -90,195 0,240 90,200 170,245 250,205 340,248 430,210 500,245 500,266 -200,266" fill="#5f7f9c"/>
+    <rect x="-200" y="262" width="700" height="62" fill="url(#gWater)"/>
+    <ellipse cx="210" cy="276" rx="20" ry="3.5" fill="#ffe7b8" opacity=".75"/>
+    <ellipse cx="210" cy="287" rx="11" ry="2.5" fill="#ffe7b8" opacity=".55"/>
+    <path d="M-200 330 Q0 310 150 322 T500 318 V400 H-200Z" fill="url(#gGround)"/>
+    <use href="#pine" transform="translate(-40 262) scale(1.3)"/>
+    <use href="#pine" transform="translate(18 278)"/>
+    <use href="#pine" transform="translate(272 274) scale(1.1)"/>
+    <use href="#pine" transform="translate(335 262) scale(1.5)"/>
+  </g>
+  <g id="stars" fill="#fff">
+    <circle cx="20" cy="40" r="1.2"/><circle cx="70" cy="22" r=".9"/><circle cx="120" cy="60" r="1.3"/><circle cx="168" cy="30" r="1"/><circle cx="240" cy="48" r="1.4"/><circle cx="282" cy="18" r=".9"/><circle cx="-60" cy="70" r="1.1"/><circle cx="360" cy="64" r="1.2"/><circle cx="96" cy="110" r=".8"/><circle cx="300" cy="100" r="1"/><circle cx="-130" cy="30" r="1.2"/><circle cx="430" cy="34" r="1"/>
+  </g>
+  <g id="fg">
+    <ellipse cx="150" cy="394" rx="74" ry="24" fill="#6d6c5f"/>
+    <path d="M110 400 C110 342 124 318 150 318 C176 318 190 342 190 400Z" fill="#d9573b"/>
+    <path d="M140 318 h20 v-8 h-20Z" fill="#b97c5c"/>
+    <circle cx="150" cy="296" r="20" fill="#c98d6b"/>
+    <path d="M129 294 C129 268 171 268 171 294 C165 282 135 282 129 294Z" fill="#2f3e4f"/>
+  </g>
+  <g id="doc">
+    <polygon points="88,246 214,234 224,374 96,386" fill="#f6f4ee"/>
+    <g stroke="#8b8f96" stroke-width="3" stroke-linecap="round"><path d="M104 266 L196 258"/><path d="M106 284 L200 276"/><path d="M107 302 L184 296"/><path d="M109 322 L203 314"/><path d="M110 340 L170 336"/></g>
+  </g>
+  <g id="qr"></g>
+</defs>
+</svg>
+
+<main class="wrap">
+  <div class="stage">
+    <div class="phone" id="phone">
+      <button class="hw vup" data-a="hw" data-v="up" aria-label="Volume up button"></button>
+      <button class="hw vdn" data-a="hw" data-v="down" aria-label="Volume down button"></button>
+      <button class="hw pwr" data-a="hw" data-v="power" aria-label="Power button"></button>
+      <div class="screen" id="screen" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <aside class="guide">
+    <p class="tag">Mockup v1 · draft for review · Android only</p>
+    <h1>FluidCamera</h1>
+    <p class="lede">A private, open source camera for Android. No accounts, no network except update checks, location stripped by default, and editing handed to the editor app you already use.</p>
+
+    <h2>Try these</h2>
+    <div class="jumps" id="jumps"></div>
+
+    <h2>Simulate a state</h2>
+    <div class="jumps" id="states"></div>
+
+    <h2>Controls</h2>
+    <ul class="keys">
+      <li><kbd>Space</kbd> shutter, or hold the shutter for burst</li>
+      <li><kbd>←</kbd> <kbd>→</kbd> or swipe the viewfinder to change mode within Photo or Video</li>
+      <li>Zoom: tap .5, 1, 2 or 5, or drag sideways on those buttons for the zoom dial (any value from .5× to 200×). The mouse wheel on the preview or <kbd>+</kbd> <kbd>−</kbd> also work. Tap the preview to focus</li>
+      <li>The phone's side buttons work: volume up takes a photo (also with the screen off while Background photo runs), long-press volume down starts Background video, power turns the screen off</li>
+      <li><kbd>Esc</kbd> goes back</li>
+      <li>Vault PIN is <b>2580</b>, decoy PIN is <b>0000</b>, password is <b>lakeside-cabin-47</b></li>
+    </ul>
+
+    <h2>Decisions to look at</h2>
+    <ol class="dec">
+      <li><b>Photo and Video are two separate switches</b> above the shutter, with each one's own modes in a smaller row just above. Photo has Night, Portrait, Normal, Panorama, Pro, Background and More. Video has Slow motion, Normal, Timelapse, Background and More. Background follows the switch, so Photo › Background is background photo and Video › Background is background video.</li>
+      <li><b>Motion photo</b> is a toggle on Photo (top bar), saved in the standard motion photo format. GIF and boomerang live in More, and any motion photo, burst or video can be turned into a GIF from review.</li>
+      <li><b>Background mode is quieter now:</b> the live preview stays visible, with a Video or Photo switch on top and three setting pills underneath. Everything else is in Background settings, which has Video and Photo tabs, grouped settings, schedules and auto-start. Ideas taken from other background camera apps: schedules, stopping after a set time or when storage is low, auto-start with a Bluetooth device or the charger, start and stop vibration, and an optional preview.</li>
+      <li><b>Where background captures go:</b> by default, FluidCamera's private storage, which the gallery and other apps can't see. Background captures lists them, with Move to gallery, Move to vault and Move all. Save to can be changed per kind (gallery, SD card, vault or any folder).</li>
+      <li><b>Floating preview:</b> while background capture runs, a tiny live preview floats over other apps (Tiny or Small, or Off). Drag it anywhere, tap it to open, or close it. Android asks for the "display over other apps" permission the first time.</li>
+      <li><b>Photos while filming:</b> in every video mode a small white button beside the shutter takes a photo, before or during recording, without stopping the video. Volume up does the same while recording, including during Background video, and the widget shows a Take photo button while Background video runs.</li>
+      <li><b>Torch and Dual camera are general options in the top bar</b> of every mode that supports them, including Video and Background. Torch is separate from flash and has a brightness slider. Dual camera cycles through picture-in-picture, side by side and (in Background) two separate files. Background keeps both as part of its saved defaults.</li>
+      <li><b>Background capture</b> is its own mode in the strip, with two kinds: Background video and Background photo. Each has saved defaults (camera, quality, microphone or photo timing, light, where to save, loop recording, low-battery stop) that you set once in the mode, in Settings or from the widget. It also starts from quick settings tiles, a long-press of volume down or a Bluetooth button. Android's notification and green camera dot always show.</li>
+      <li><b>No editor inside.</b> Edit opens the editor app you pick, with a default in Settings.</li>
+      <li><b>On-device enhancement</b> (multi-frame HDR, night stacking, denoise, super-resolution zoom) is on by default, fully offline, and keeps the original too.</li>
+    </ol>
+    <p class="fine">People, codes, addresses, editor app names and the key fingerprint are made up.</p>
+  </aside>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

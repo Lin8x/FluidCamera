@@ -1,0 +1,9 @@
+{
+  "_comment": "Limits from the project standard. bench.sh fails if a number is more than 20% worse than its target or than the last release.",
+  "cold_start_ms": 1000,
+  "warm_start_ms": 400,
+  "frame_cpu_p50_ms": 16.7,
+  "frame_cpu_p90_ms": 16.7,
+  "memory_mb": 100,
+  "apk_mb_per_abi": 15
+}

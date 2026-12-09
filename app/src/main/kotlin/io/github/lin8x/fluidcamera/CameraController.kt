@@ -1,0 +1,311 @@
+package io.github.lin8x.fluidcamera
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.media.MediaActionSound
+import android.os.SystemClock
+import android.view.OrientationEventListener
+import android.view.Surface
+import androidx.camera.core.ImageCapture
+import androidx.camera.extensions.ExtensionMode
+import androidx.camera.video.VideoRecordEvent
+import androidx.camera.view.PreviewView
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+enum class Category { PHOTO, VIDEO }
+
+/** Sub-modes in the small row above the Photo / Video switch. Night and Portrait appear only where the phone has them. */
+enum class Mode(val category: Category?) { NIGHT(Category.PHOTO), PORTRAIT(Category.PHOTO), NORMAL(null), BACKGROUND(null) }
+
+/**
+ * The camera screen's state and actions. Compose reads the state; CameraRig does the camera work.
+ * Lives as long as MainActivity.
+ */
+class CameraController(private val context: Context, private val owner: LifecycleOwner) {
+    private val prefs = Prefs.get(context)
+    val rig = CameraRig(context)
+    var previewView: PreviewView? = null
+
+    var hasCameraPermission by mutableStateOf(granted(Manifest.permission.CAMERA))
+    var category by mutableStateOf(if (prefs.lastCategory == "video") Category.VIDEO else Category.PHOTO)
+    var mode by mutableStateOf(Mode.NORMAL)
+    var front by mutableStateOf(false)
+    var info by mutableStateOf(RigInfo())
+    var zoom by mutableFloatStateOf(1f)
+    var extraCrop by mutableFloatStateOf(1f)
+    var flash by mutableIntStateOf(prefs.flash)
+    var torch by mutableStateOf(false)
+    var torchLevel by mutableIntStateOf(prefs.torchLevel)
+    var timer by mutableIntStateOf(prefs.timer)
+    var ratio by mutableStateOf(prefs.ratio)
+    var quality by mutableStateOf(prefs.videoQuality)
+    var mic by mutableStateOf(prefs.mic)
+    var dual by mutableStateOf(false)
+    var grid by mutableStateOf(prefs.grid)
+    var recording by mutableStateOf(false)
+    var recordStart by mutableLongStateOf(0L)
+    var countdown by mutableIntStateOf(0)
+    var lastThumb by mutableStateOf<Bitmap?>(null)
+    var lastSaved by mutableStateOf<Saved?>(null)
+    var notice by mutableStateOf<Int?>(null)
+    var cameraError by mutableStateOf<Int?>(null)
+    var bound by mutableStateOf(false)
+    var busyShots by mutableIntStateOf(0)
+    var hasNight by mutableStateOf(false)
+    var hasPortrait by mutableStateOf(false)
+    var hasFront by mutableStateOf(true)
+    var dualSupported by mutableStateOf(prefs.dualSupported)
+    /** The device's rotation as a multiple of 90°, for photos and for turning the icons. */
+    var deviceRotation by mutableIntStateOf(0)
+    /** Increments on every shutter press, to run the shutter flash animation. */
+    var shutterTick by mutableIntStateOf(0)
+    /** Bumped when the background defaults change, so the pills re-read them. */
+    var bgVersion by mutableIntStateOf(0)
+
+    val video get() = category == Category.VIDEO
+    val background get() = mode == Mode.BACKGROUND
+    val bgKind get() = if (video) BgKind.VIDEO else BgKind.PHOTO
+    /** The lens the preview is showing: in Background mode, the background default's. */
+    val lensFront get() = if (background) prefs.bg(bgKind).front else front
+    val modes: List<Mode> get() = buildList {
+        if (category == Category.PHOTO) { if (hasNight) add(Mode.NIGHT); if (hasPortrait) add(Mode.PORTRAIT) }
+        add(Mode.NORMAL); add(Mode.BACKGROUND)
+    }
+
+    private var bindJob: Job? = null
+    private var timerJob: Job? = null
+    // Loaded off the main thread, so the first shutter press doesn't wait for disk.
+    private val sound = MediaActionSound().also { s ->
+        Thread { listOf(MediaActionSound.SHUTTER_CLICK, MediaActionSound.START_VIDEO_RECORDING, MediaActionSound.STOP_VIDEO_RECORDING).forEach { runCatching { s.load(it) } } }.start()
+    }
+    private val orientation = object : OrientationEventListener(context) {
+        override fun onOrientationChanged(deg: Int) {
+            if (deg == ORIENTATION_UNKNOWN) return
+            val q = when (deg) { in 45..134 -> 3; in 135..224 -> 2; in 225..314 -> 1; else -> 0 }
+            if (q != deviceRotation) {
+                deviceRotation = q
+                rig.setRotation(intArrayOf(Surface.ROTATION_0, Surface.ROTATION_90, Surface.ROTATION_180, Surface.ROTATION_270)[q])
+            }
+        }
+    }
+
+    fun granted(p: String) = ContextCompat.checkSelfPermission(context, p) == PackageManager.PERMISSION_GRANTED
+
+    fun onResume() {
+        hasCameraPermission = granted(Manifest.permission.CAMERA)
+        if (orientation.canDetectOrientation()) orientation.enable()
+        grid = prefs.grid
+        rebind()
+    }
+
+    fun onPause() {
+        orientation.disable()
+        if (recording) rig.stopVideo()
+        timerJob?.cancel(); countdown = 0
+        torch = false
+    }
+
+    /** Looks up what this phone's camera can do, once. */
+    fun probe() = owner.lifecycleScope.launch {
+        if (!hasCameraPermission) return@launch
+        hasFront = rig.hasCamera(front = true)
+        prefs.hasFront = hasFront
+        hasNight = rig.extensionAvailable(ExtensionMode.NIGHT, false)
+        hasPortrait = rig.extensionAvailable(ExtensionMode.BOKEH, false)
+        dualSupported = rig.dualSupported()
+        prefs.dualSupported = dualSupported
+    }
+
+    /** Binds the camera for the current mode (or releases it while background capture has it). */
+    fun rebind() {
+        bindJob?.cancel()
+        bindJob = owner.lifecycleScope.launch {
+            val pv = previewView ?: return@launch
+            if (!hasCameraPermission) return@launch
+            if (BgState.running) { rig.unbind(); bound = false; return@launch }
+            val ext = when (mode) { Mode.NIGHT -> ExtensionMode.NIGHT; Mode.PORTRAIT -> ExtensionMode.BOKEH; else -> ExtensionMode.NONE }
+            val v = video && !background
+            // In Background mode the preview shows the saved background camera and zoom.
+            val bgd = if (background) prefs.bg(bgKind) else null
+            val useFront = if (bgd != null) bgd.front else front
+            try {
+                cameraError = null
+                info = rig.bind(owner, RigConfig(
+                    front = useFront, photo = true, video = v, preview = pv.surfaceProvider,
+                    ratio = if (video) Ratio.R16_9 else ratio, quality = quality, extension = ext,
+                    dual = dual && v, targetRotation = intArrayOf(Surface.ROTATION_0, Surface.ROTATION_90, Surface.ROTATION_180, Surface.ROTATION_270)[deviceRotation],
+                ))
+                if (dual && !info.dual && v) { dual = false; notice = R.string.notice_dual_failed }
+                if (!useFront) prefs.rearMinZoom = info.minZoom
+                bound = true
+                if (bgd != null) { zoom = bgd.zoom; extraCrop = 1f; rig.setZoom(bgd.zoom).let { zoom = it; extraCrop = rig.extraCrop } }
+                else zoomTo(if (zoom < info.minZoom) 1f else zoom)
+                applyFlash()
+                if (torch) rig.setTorch(true, torchLevel)
+            } catch (e: Exception) {
+                bound = false
+                cameraError = R.string.camera_busy
+            }
+        }
+    }
+
+    fun zoomTo(z: Float) {
+        val v = rig.setZoom(z)
+        zoom = v
+        extraCrop = rig.extraCrop
+        if (background) {
+            val d = prefs.bg(bgKind)
+            if (d.usesCamera && kotlin.math.abs(d.zoom - v) > 0.001f) { prefs.setBg(d.copy(zoom = v)); bgVersion++ }
+        }
+    }
+
+    /** The background pills changed a default: show the new camera and zoom in the preview. */
+    fun bgDefaultsChanged(cameraChanged: Boolean) {
+        bgVersion++
+        Surfaces.refresh(context)
+        if (cameraChanged) rebind() else { val d = prefs.bg(bgKind); rig.setZoom(d.zoom).let { zoom = it; extraCrop = rig.extraCrop } }
+    }
+
+    fun zoomMax() = Zoom.dialMax(info.maxZoom, video && !background)
+
+    fun applyFlash() = rig.setFlash(when (flash) { 1 -> ImageCapture.FLASH_MODE_AUTO; 2 -> ImageCapture.FLASH_MODE_ON; else -> ImageCapture.FLASH_MODE_OFF })
+
+    fun cycleFlash() { flash = (flash + 1) % 3; prefs.flash = flash; applyFlash() }
+
+    fun toggleTorch() { torch = !torch; rig.setTorch(torch, torchLevel) }
+
+    fun changeTorchLevel(l: Int) { torchLevel = l; prefs.torchLevel = l; if (torch) rig.setTorch(true, l) }
+
+    fun cycleTimer() { timer = when (timer) { 0 -> 3; 3 -> 10; else -> 0 }; prefs.timer = timer }
+
+    fun cycleRatio() { ratio = Ratio.entries[(ratio.ordinal + 1) % Ratio.entries.size]; prefs.ratio = ratio; rebind() }
+
+    fun cycleQuality() { quality = when (quality) { VideoQuality.FHD -> VideoQuality.UHD; VideoQuality.UHD -> VideoQuality.HD; else -> VideoQuality.FHD }; prefs.videoQuality = quality; rebind() }
+
+    fun toggleMic() { mic = !mic; prefs.mic = mic }
+
+    fun toggleDual() { dual = !dual; rebind() }
+
+    fun flip() {
+        if (recording) return
+        front = !front
+        zoom = 1f
+        dual = false
+        rebind()
+    }
+
+    fun selectCategory(c: Category) {
+        if (recording || c == category) return
+        category = c
+        prefs.lastCategory = if (c == Category.VIDEO) "video" else "photo"
+        if (mode.category != null && mode.category != c) mode = Mode.NORMAL
+        if (!video) dual = false
+        rebind()
+    }
+
+    fun selectMode(m: Mode) {
+        if (recording || m == mode) return
+        mode = m
+        if (m == Mode.BACKGROUND) { torch = false }
+        rebind()
+    }
+
+    /** Swipe on the viewfinder: the next or previous sub-mode, then across to the other switch. */
+    fun swipe(dir: Int) {
+        if (recording) return
+        val list = modes
+        val i = list.indexOf(mode) + dir
+        if (i in list.indices) selectMode(list[i])
+        else if (dir > 0 && category == Category.PHOTO) { selectCategory(Category.VIDEO); selectMode(Mode.NORMAL) }
+        else if (dir < 0 && category == Category.VIDEO) { selectCategory(Category.PHOTO); selectMode(Mode.NORMAL) }
+    }
+
+    private fun playSound(which: Int) {
+        if (prefs.shutterSound || info.mustPlayShutterSound) runCatching { sound.play(which) }
+    }
+
+    /** The shutter: a photo (after the timer), or start/stop a video, or start/stop background capture. */
+    fun shutter(onNeedMic: () -> Unit, onNeedNotifications: () -> Unit) {
+        if (background) {
+            if (BgState.running) BackgroundCaptureService.send(context, BackgroundCaptureService.ACTION_STOP)
+            else startBackground(bgKind, onNeedMic, onNeedNotifications)
+            return
+        }
+        if (!bound) return
+        if (video) { if (recording) stopVideo() else startVideo(onNeedMic); return }
+        if (countdown > 0) { timerJob?.cancel(); countdown = 0; return }
+        if (timer > 0) {
+            timerJob = owner.lifecycleScope.launch {
+                for (s in timer downTo 1) { countdown = s; delay(1000) }
+                countdown = 0
+                takePhoto()
+            }
+        } else takePhoto()
+    }
+
+    fun takePhoto() {
+        if (!rig.canTakePhoto) return
+        shutterTick++
+        playSound(MediaActionSound.SHUTTER_CLICK)
+        busyShots++
+        rig.takePhoto(prefs.saveTo, prefs.folderUri, prefs.stripDevice) { saved ->
+            busyShots--
+            if (saved == null) notice = R.string.notice_photo_failed else gotSaved(saved)
+        }
+    }
+
+    private fun startVideo(onNeedMic: () -> Unit) {
+        if (mic && !granted(Manifest.permission.RECORD_AUDIO)) { onNeedMic(); return }
+        val ok = rig.startVideo(prefs.saveTo, prefs.folderUri, audio = mic,
+            onEvent = { e -> if (e is VideoRecordEvent.Start) { recording = true; recordStart = SystemClock.elapsedRealtime() } },
+            done = { saved -> recording = false; if (saved != null) gotSaved(saved) else notice = R.string.notice_video_failed })
+        if (ok) { playSound(MediaActionSound.START_VIDEO_RECORDING); recording = true; recordStart = SystemClock.elapsedRealtime() }
+        else notice = R.string.notice_video_failed
+    }
+
+    fun stopVideo() { playSound(MediaActionSound.STOP_VIDEO_RECORDING); rig.stopVideo() }
+
+    private fun gotSaved(saved: Saved) {
+        lastSaved = saved
+        owner.lifecycleScope.launch {
+            lastThumb = withContext(Dispatchers.IO) { Media.thumbnail(context, saved.uri, 160) }
+        }
+    }
+
+    fun startBackground(kind: BgKind, onNeedMic: () -> Unit, onNeedNotifications: () -> Unit) {
+        val d = prefs.bg(kind)
+        if (d.usesCamera && !granted(Manifest.permission.CAMERA)) return
+        if (kind == BgKind.VIDEO && (d.mic || !d.usesCamera) && !granted(Manifest.permission.RECORD_AUDIO)) { onNeedMic(); return }
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !granted(Manifest.permission.POST_NOTIFICATIONS)) onNeedNotifications()
+        rig.unbind(); bound = false
+        BackgroundCaptureService.start(context, kind)
+    }
+
+    /** Volume keys on the camera screen. Returns true if handled. */
+    fun volumeKey(up: Boolean): Boolean {
+        if (BgState.running) { if (up) BackgroundCaptureService.send(context, BackgroundCaptureService.ACTION_SNAP); return BgState.running && up }
+        if (recording && up && rig.canTakePhoto) { takePhoto(); return true }
+        return when (prefs.volumeKeys) {
+            VolumeAction.SHUTTER -> { shutter({}, {}); true }
+            VolumeAction.ZOOM -> { zoomTo(Zoom.snap(zoom * if (up) 1.25f else 0.8f, Zoom.stops(info.minZoom, front))); true }
+            VolumeAction.VOLUME -> false
+        }
+    }
+
+    fun close() { rig.close(); runCatching { sound.release() } }
+}

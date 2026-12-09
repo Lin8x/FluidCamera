@@ -1,0 +1,25 @@
+name: Suggest an idea
+description: Something FluidCamera could do, or do better.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Check the "Coming later" list in the README first; it may already be planned.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it matters to you
+      description: Optional. When would you use it, and how often?
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      multiple: true
+      options: [Photo, Video, Background capture, Widget or tiles, Review screen, Privacy, Settings, Something else]

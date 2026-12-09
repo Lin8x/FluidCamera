@@ -1,0 +1,221 @@
+package io.github.lin8x.fluidcamera
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.core.content.edit
+
+/** Where new photos and videos go. */
+enum class SaveTo { PRIVATE, GALLERY, SD_CARD, FOLDER }
+
+/** What the volume keys do on the camera screen. */
+enum class VolumeAction { SHUTTER, ZOOM, VOLUME }
+
+/** What a long press of volume down does on the camera screen. */
+enum class LongPressAction { BG_VIDEO, BG_PHOTO, NOTHING }
+
+enum class UpdateInterval { DAILY, WEEKLY, MANUAL }
+
+/** Aspect ratios for photos. Videos are always 16:9. */
+enum class Ratio(val w: Int, val h: Int) { R4_3(3, 4), R16_9(9, 16), R1_1(1, 1) }
+
+enum class BgKind { VIDEO, PHOTO }
+
+enum class BgCamera { REAR, FRONT, AUDIO_ONLY }
+
+enum class Light { OFF, FLASH, TORCH }
+
+enum class Feedback { SILENT, VIBRATE, SOUND }
+
+enum class Overlay { OFF, TINY, SMALL }
+
+/** Video qualities, best first. CameraX falls back to the nearest one the camera has. */
+enum class VideoQuality { UHD, FHD, HD, SD }
+
+/**
+ * The saved defaults of one kind of background capture (Background video or Background photo).
+ * Every field is a plain value so the widget, tiles and service can read them without the UI.
+ */
+data class BgDefaults(
+    val kind: BgKind,
+    val camera: BgCamera = BgCamera.REAR,
+    val zoom: Float = 1f,
+    val dual: Boolean = false,
+    val quality: VideoQuality = VideoQuality.FHD,
+    val highResPhotos: Boolean = true,
+    val mic: Boolean = true,
+    val light: Light = Light.OFF,
+    val torchLevel: Int = 0,
+    val saveTo: SaveTo = SaveTo.PRIVATE,
+    val loopMinutes: Int = 0,
+    /** New file every N minutes (0 = one file). 15 by default, so a crash or a killed app loses at most one part. */
+    val splitMinutes: Int = 15,
+    /** Seconds between photos; 0 = one photo per volume-up press (and the notification button). */
+    val intervalSeconds: Int = 10,
+    val stopAfterMinutes: Int = 0,
+    val stopBatteryPercent: Int = 15,
+    val stopFreeGb: Int = 1,
+    val feedback: Feedback = Feedback.VIBRATE,
+    val overlay: Overlay = Overlay.OFF,
+) {
+    val usesCamera get() = camera != BgCamera.AUDIO_ONLY
+    val front get() = camera == BgCamera.FRONT
+}
+
+/**
+ * All settings, in one SharedPreferences file. Reads are cheap (the file is cached in memory after the
+ * first read, which Application.onCreate starts off the main thread).
+ */
+class Prefs(context: Context) {
+    val sp: SharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    private inline fun <reified E : Enum<E>> enumOf(key: String, def: E): E =
+        sp.getString(key, null)?.let { s -> enumValues<E>().firstOrNull { it.name == s } } ?: def
+
+    // Privacy
+    var stripDevice: Boolean
+        get() = sp.getBoolean("stripDevice", true)
+        set(v) = sp.edit { putBoolean("stripDevice", v) }
+
+    // Editing: package name of the default editor, or "" to ask every time
+    var editor: String
+        get() = sp.getString("editor", "") ?: ""
+        set(v) = sp.edit { putString("editor", v) }
+
+    // Saving (camera screen)
+    var saveTo: SaveTo
+        get() = enumOf("saveTo", SaveTo.GALLERY).let { if (it == SaveTo.PRIVATE) SaveTo.GALLERY else it }
+        set(v) = sp.edit { putString("saveTo", v.name) }
+    var folderUri: String
+        get() = sp.getString("folderUri", "") ?: ""
+        set(v) = sp.edit { putString("folderUri", v) }
+    var bgFolderUri: String
+        get() = sp.getString("bgFolderUri", "") ?: ""
+        set(v) = sp.edit { putString("bgFolderUri", v) }
+    var shutterSound: Boolean
+        get() = sp.getBoolean("shutterSound", true)
+        set(v) = sp.edit { putBoolean("shutterSound", v) }
+
+    // Buttons and gestures
+    var volumeKeys: VolumeAction
+        get() = enumOf("volumeKeys", VolumeAction.SHUTTER)
+        set(v) = sp.edit { putString("volumeKeys", v.name) }
+    var volumeLong: LongPressAction
+        get() = enumOf("volumeLong", LongPressAction.BG_VIDEO)
+        set(v) = sp.edit { putString("volumeLong", v.name) }
+    var swipeModes: Boolean
+        get() = sp.getBoolean("swipeModes", true)
+        set(v) = sp.edit { putBoolean("swipeModes", v) }
+
+    // Camera screen
+    var grid: Boolean
+        get() = sp.getBoolean("grid", false)
+        set(v) = sp.edit { putBoolean("grid", v) }
+    var haptics: Boolean
+        get() = sp.getBoolean("haptics", true)
+        set(v) = sp.edit { putBoolean("haptics", v) }
+    var ratio: Ratio
+        get() = enumOf("ratio", Ratio.R4_3)
+        set(v) = sp.edit { putString("ratio", v.name) }
+    var flash: Int // 0 off, 1 auto, 2 on
+        get() = sp.getInt("flash", 0)
+        set(v) = sp.edit { putInt("flash", v) }
+    var timer: Int
+        get() = sp.getInt("timer", 0)
+        set(v) = sp.edit { putInt("timer", v) }
+    var videoQuality: VideoQuality
+        get() = enumOf("videoQuality", VideoQuality.FHD)
+        set(v) = sp.edit { putString("videoQuality", v.name) }
+    var mic: Boolean
+        get() = sp.getBoolean("mic", true)
+        set(v) = sp.edit { putBoolean("mic", v) }
+    var torchLevel: Int // 0 = the camera's default
+        get() = sp.getInt("torchLevel", 0)
+        set(v) = sp.edit { putInt("torchLevel", v) }
+    var lastCategory: String
+        get() = sp.getString("lastCategory", "photo") ?: "photo"
+        set(v) = sp.edit { putString("lastCategory", v) }
+
+    /** What the camera reported last time, so the widget can offer the same lens stops. */
+    var rearMinZoom: Float
+        get() = sp.getFloat("rearMinZoom", 1f)
+        set(v) = sp.edit { putFloat("rearMinZoom", v) }
+    var hasFront: Boolean
+        get() = sp.getBoolean("hasFront", true)
+        set(v) = sp.edit { putBoolean("hasFront", v) }
+    var dualSupported: Boolean
+        get() = sp.getBoolean("dualSupported", false)
+        set(v) = sp.edit { putBoolean("dualSupported", v) }
+
+    // Updates
+    var updateInterval: UpdateInterval
+        get() = enumOf("updateInterval", UpdateInterval.DAILY)
+        set(v) = sp.edit { putString("updateInterval", v.name) }
+    var autoDownload: Boolean
+        get() = sp.getBoolean("autoDownload", false)
+        set(v) = sp.edit { putBoolean("autoDownload", v) }
+    var beta: Boolean
+        get() = sp.getBoolean("beta", false)
+        set(v) = sp.edit { putBoolean("beta", v) }
+    var lastCheck: Long
+        get() = sp.getLong("lastCheck", 0)
+        set(v) = sp.edit { putLong("lastCheck", v) }
+    var lastSeenVersion: String
+        get() = sp.getString("lastSeenVersion", "") ?: ""
+        set(v) = sp.edit { putString("lastSeenVersion", v) }
+
+    // Background capture defaults
+    fun bg(kind: BgKind): BgDefaults {
+        val p = "bg.${kind.name}."
+        val d = BgDefaults(kind)
+        return BgDefaults(
+            kind = kind,
+            camera = enumOf(p + "camera", d.camera).let { if (kind == BgKind.PHOTO && it == BgCamera.AUDIO_ONLY) BgCamera.REAR else it },
+            zoom = sp.getFloat(p + "zoom", d.zoom),
+            dual = sp.getBoolean(p + "dual", d.dual),
+            quality = enumOf(p + "quality", d.quality),
+            highResPhotos = sp.getBoolean(p + "highRes", d.highResPhotos),
+            mic = sp.getBoolean(p + "mic", d.mic),
+            light = enumOf(p + "light", d.light).let { if (kind == BgKind.VIDEO && it == Light.FLASH) Light.TORCH else it },
+            torchLevel = sp.getInt(p + "torchLevel", d.torchLevel),
+            saveTo = enumOf(p + "saveTo", d.saveTo),
+            loopMinutes = sp.getInt(p + "loop", d.loopMinutes),
+            splitMinutes = sp.getInt(p + "split", d.splitMinutes),
+            intervalSeconds = sp.getInt(p + "interval", d.intervalSeconds),
+            stopAfterMinutes = sp.getInt(p + "stopAfter", d.stopAfterMinutes),
+            stopBatteryPercent = sp.getInt(p + "stopBattery", d.stopBatteryPercent),
+            stopFreeGb = sp.getInt(p + "stopFree", d.stopFreeGb),
+            feedback = enumOf(p + "feedback", d.feedback),
+            overlay = enumOf(p + "overlay", d.overlay),
+        )
+    }
+
+    fun setBg(b: BgDefaults) {
+        val p = "bg.${b.kind.name}."
+        sp.edit {
+            putString(p + "camera", b.camera.name)
+            putFloat(p + "zoom", b.zoom)
+            putBoolean(p + "dual", b.dual)
+            putString(p + "quality", b.quality.name)
+            putBoolean(p + "highRes", b.highResPhotos)
+            putBoolean(p + "mic", b.mic)
+            putString(p + "light", b.light.name)
+            putInt(p + "torchLevel", b.torchLevel)
+            putString(p + "saveTo", b.saveTo.name)
+            putInt(p + "loop", b.loopMinutes)
+            putInt(p + "split", b.splitMinutes)
+            putInt(p + "interval", b.intervalSeconds)
+            putInt(p + "stopAfter", b.stopAfterMinutes)
+            putInt(p + "stopBattery", b.stopBatteryPercent)
+            putInt(p + "stopFree", b.stopFreeGb)
+            putString(p + "feedback", b.feedback.name)
+            putString(p + "overlay", b.overlay.name)
+        }
+    }
+
+    companion object {
+        @Volatile private var instance: Prefs? = null
+        fun get(context: Context): Prefs = instance ?: synchronized(this) {
+            instance ?: Prefs(context.applicationContext).also { instance = it }
+        }
+    }
+}

@@ -1,0 +1,66 @@
+# Performance
+
+A camera has to be quick: the moment is gone if the app is slow to open or the shutter lags.
+These are FluidCamera's limits. They're measured, not wishes.
+
+## Targets
+
+| What | Target |
+|---|---|
+| Cold start (tap the icon → live viewfinder) | under about 1 second on a mid-range phone |
+| Warm start (from the background) | almost instant |
+| Smoothness | a steady 60 fps, or the screen's rate (90/120 Hz); no dropped frames while zooming, switching modes or scrolling the review screen |
+| UI thread | no single piece of work over about 16 ms |
+| Idle | about 0% CPU and no GPU work when nothing on screen changes; no timers, animations or polling in the background |
+| Memory | under about 100 MB in normal use; still works on 1–2 GB phones |
+| APK size | under about 15 MB per processor type |
+| Battery | no wake locks except during background capture you started; update checks only through WorkManager, on a network |
+
+## How it gets there
+
+- Compose with stable, immutable state; lazy lists in the review screen; images decoded at the
+  size they're shown.
+- A Baseline Profile (the `baselineprofile` module) so the app's startup code is compiled ahead
+  of time; R8 code shrinking and resource shrinking in release builds.
+- Saving photos, writing EXIF, cropping zoom and file moves run off the UI thread.
+- StrictMode in debug builds flags disk or network work on the UI thread.
+
+## Measuring: `./scripts/bench.sh`
+
+`./scripts/bench.sh` runs on a connected phone or emulator. It uses Jetpack Macrobenchmark (in
+`baselineprofile/`) to measure:
+
+- cold and warm startup (time to the first frame and to the live viewfinder)
+- frame timing while zooming and switching modes, and in the review screen
+- memory (PSS) after start and after a short session
+- the size of each release APK
+
+It compares every number with the targets above and with the last release's numbers, saves them,
+and fails if any is more than 20% worse. CI runs it on an x86_64 emulator (API 34) on every push to
+`main`, and `./scripts/release.sh` runs it before every release. `./scripts/bench.sh profile`
+regenerates the Baseline Profile.
+
+Emulator numbers are useful for spotting regressions, not as absolute values: real phones,
+especially camera startup, differ a lot. The table below uses a real mid-range phone.
+
+## Latest numbers
+
+Measured with `./scripts/bench.sh` on 2026-12-09, on the Android emulator (API 36, x86_64, software
+rendering). Emulator numbers are a guide: real phones start faster and draw with the GPU. No real phone
+has been measured yet.
+
+| Measurement | Target | v0.1.0 (emulator) |
+|---|---|---|
+| Cold start to first frame (median of 8) | < ~1 s | 618 ms |
+| Warm start (median of 8) | almost instant | 57 ms |
+| CPU time per frame, zooming and switching modes (P50 / P90) | < 16.7 ms | 7.7 ms / 14.1 ms |
+| Memory, app's own (private RSS) after a session | < ~100 MB | 51 MB (159 MB including shared system libraries) |
+| APK size, each processor type | < ~15 MB | 4.1 MB (universal 4.3 MB) |
+| APK size, universal | n/a | TBD | n/a |
+
+## Checking it yourself
+
+- Startup: `adb shell am start -W -n io.github.lin8x.fluidcamera/.MainActivity` prints `TotalTime`
+  (force-stop the app first for a cold start).
+- Memory: `adb shell dumpsys meminfo io.github.lin8x.fluidcamera`.
+- Frames: Developer options › Profile HWUI rendering, or `adb shell dumpsys gfxinfo io.github.lin8x.fluidcamera`.

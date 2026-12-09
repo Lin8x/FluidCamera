@@ -1,0 +1,241 @@
+<div align="center">
+
+<img src="docs/images/logo.svg" width="112" height="112" alt="FluidCamera logo">
+
+# FluidCamera
+
+**A private, fast camera for Android**
+
+A free and open source camera that keeps your photos to yourself.<br>No Google Play Services, no accounts, no tracking, and no network use except checking for updates.
+
+<a href="https://github.com/Lin8x/FluidCamera/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Lin8x/FluidCamera?label=release&color=3bb85f&style=for-the-badge"></a> <a href="LICENSE"><img alt="Free and open source" src="https://img.shields.io/badge/free-open%20source-7b4fe0?style=for-the-badge"></a> <img alt="No Google, no tracking" src="https://img.shields.io/badge/no%20Google-no%20tracking-ff2d55?style=for-the-badge"><br><a href="https://github.com/Lin8x/FluidCamera/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/Lin8x/FluidCamera/total?label=downloads&style=flat-square"></a> <a href="https://github.com/Lin8x/FluidCamera/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Lin8x/FluidCamera/ci.yml?branch=main&label=CI&style=flat-square"></a> <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/github/license/Lin8x/FluidCamera?style=flat-square"></a>
+
+<br>
+
+<a href="#android"><img src="docs/images/get-android.svg" height="56" alt="Get it for Android"></a><br><a href="https://github.com/Lin8x/FluidCamera/releases"><img src="docs/images/get-releases.svg" height="56" alt="All releases and downloads"></a>
+
+</div>
+
+<br>
+
+<p align="center">
+  <img src="docs/images/screenshot-viewfinder.png" width="200" alt="The FluidCamera viewfinder with lens buttons, Normal and Background sub-modes, the Photo and Video switch and the shutter">
+  <img src="docs/images/screenshot-video.png" width="200" alt="Recording a video: the red timer, and the small white button beside the shutter that takes a photo without stopping">
+  <img src="docs/images/screenshot-background.png" width="200" alt="Background video mode: the live preview with its saved camera, quality and microphone settings">
+  <img src="docs/images/screenshot-settings.png" width="200" alt="Settings: location never saved, phone model removed, default editor, where to save">
+  <br><sub>FluidCamera 0.1.0 on the Android emulator (its camera shows a made-up 3D room). The approved design is in <a href="mockups/camera/">mockups/camera</a>.</sub>
+</p>
+
+**Contents:** [Overview](#overview) · [Features](#features) · [Installation](#installation) ([Android](#android) · [Obtainium](#obtainium) · [F-Droid](#f-droid)) · [Updating](#updating-and-uninstalling) · [Verifying downloads](#verifying-downloads) · [Security and privacy](#security-and-privacy) · [Building from source](#building-from-source) · [Documentation](#documentation) · [Contributing](#contributing) · [Security](#security) · [License](#license)
+
+<br>
+
+# Overview
+
+FluidCamera is a camera app for people who want a capable camera that doesn't watch them.
+
+- **Fast.** It opens straight to the viewfinder, the shutter fires right away, and zoom moves like a real dial, with small haptic ticks.
+- **Private.** It has no location permission, removes your phone's make, model and serial number from photos, and never sends anything anywhere. The only time it goes online is to check GitHub for updates (and F-Droid builds don't even do that).
+- **Background capture.** It can keep recording video, or keep taking photos, with the screen off or the app closed. Android's camera indicator and notification always show while it does.
+- **Open.** Apache-2.0, built from this repository, with signed releases you can check yourself.
+
+It runs on Android 10 and newer. It doesn't need Google Play Services.
+
+<br>
+
+# Features
+
+**Taking photos and videos**
+- Photo and Video switches above the shutter, each with its own sub-modes:
+  - Photo: Normal, plus Night and Portrait on phones whose maker provides them (CameraX Extensions)
+  - Video: Normal
+  - Background, under both (see below)
+- Take photos while recording video: the small button beside the shutter, or volume up
+- Zoom from the widest lens (for example .5×) up to 200× for photos, with pinch, a drag dial with haptic ticks, and lens buttons. Past the camera's own maximum, FluidCamera crops. Video zooms up to the camera's own maximum.
+- Flash off, auto or on, and a separate torch, with brightness control on Android 13+ phones that support it
+- Dual camera: the front camera as a picture-in-picture inside your video, on phones that support recording from two cameras at once (hidden on phones that don't)
+- Timer (3 s or 10 s), aspect ratio (4:3, 16:9, 1:1), tap to focus and a grid
+
+**Background capture**
+- Background video and Background photo keep running as a camera or microphone foreground service, with the screen off or the app closed
+- Each has saved defaults:
+  - camera: rear, front or (video) audio only, at any zoom, plus dual camera
+  - quality, microphone, torch or flash
+  - save to: FluidCamera's private storage (the default, hidden from the gallery), the gallery, an SD card, or any folder you pick
+  - loop recording and split files (video); a photo every N seconds or on each volume-up press (photo)
+  - stop after a set time, at low battery or at low storage
+  - vibration or a sound when it starts and stops
+  - a small floating preview you can drag around over other apps
+- A Background captures screen, with Move to gallery and Move all
+- Home screen widget: a Video row and a Photo row, each with start/stop and three quick controls, plus a settings button. It shows Take photo while background video runs.
+- Two quick settings tiles
+- An optional setting: long-press volume down on the camera screen to start background video
+
+**Privacy**
+- Location is never saved: FluidCamera doesn't have the location permission at all
+- Phone make, model and serial number are removed from photos by default
+- No Google Play Services, no network use except update checks, no accounts, ads, analytics or crash reports
+
+**After you take it**
+- A review screen: swipe through FluidCamera's photos and videos, share, see details, or delete (to the system trash)
+- Edit hands the photo to your editor app, with a default editor you choose in Settings
+
+**Updates and trust**
+- In-app updates from GitHub Releases: a daily check with random timing, notify or download-then-ask, stable or beta channel, checked against the release's SHA-256 and the official signing certificate, then installed through Android's installer
+- Installed through F-Droid or Obtainium? It hands updates to that app instead
+- About shows whether your copy is signed with the official FluidCamera key
+
+**Languages**
+- English for now, with everything ready for translations ([docs/translating.md](docs/translating.md))
+
+### Coming later
+
+Not in this version, and not shown in the app yet:
+
+- an encrypted vault with a PIN or password, and Move to vault
+- motion photos, GIFs, panorama, Pro (manual) mode, RAW, burst, timelapse and slow motion
+- QR codes, document scanning and text recognition (OCR)
+- on-device AI enhancement (multi-frame HDR, night stacking, denoise), fully offline
+- schedules and auto-start for background capture (when a Bluetooth device connects, or on the charger)
+- side-by-side dual camera, and dual camera as two separate files
+- video zoom past the camera's own maximum
+- location in photos as an opt-in setting
+- long-press volume down to start background capture with the screen off
+- more languages
+
+<br>
+
+# Installation
+
+<a href="#android"><img src="docs/images/get-android.svg" height="60" alt="Get it for Android"></a> <a href="https://github.com/Lin8x/FluidCamera/releases"><img src="docs/images/get-releases.svg" height="60" alt="All releases and downloads"></a>
+
+<a href="#f-droid"><img src="docs/images/store-fdroid.svg" height="56" alt="Coming soon to F-Droid"></a> <a href="#obtainium"><img src="docs/images/store-obtainium.svg" height="56" alt="Get it with Obtainium"></a>
+
+## Android
+
+<a href="https://github.com/Lin8x/FluidCamera/releases/latest/download/FluidCamera-arm64-v8a.apk"><img src="docs/images/get-github.svg" height="56" alt="Download the APK from GitHub"></a>
+
+Download the APK for your phone and open it. Android asks once to allow installing apps from your browser or file manager.
+
+| APK | For |
+|---|---|
+| [FluidCamera-arm64-v8a.apk](https://github.com/Lin8x/FluidCamera/releases/latest/download/FluidCamera-arm64-v8a.apk) | **Almost every phone** made in the last several years. Pick this one if you're not sure. |
+| [FluidCamera-armeabi-v7a.apk](https://github.com/Lin8x/FluidCamera/releases/latest/download/FluidCamera-armeabi-v7a.apk) | Older or low-end phones with a 32-bit processor |
+| [FluidCamera-x86_64.apk](https://github.com/Lin8x/FluidCamera/releases/latest/download/FluidCamera-x86_64.apk) | Emulators and Chromebooks with Intel or AMD processors |
+| [FluidCamera.apk](https://github.com/Lin8x/FluidCamera/releases/latest/download/FluidCamera.apk) | Universal: works everywhere, but bigger |
+
+Not sure? Take arm64-v8a. If Android says the app isn't compatible with your phone, take the universal `FluidCamera.apk` instead. FluidCamera's own updater picks the right one from then on.
+
+- **System requirements:** Android 10 or newer. No Google Play Services needed. Night and Portrait need a phone whose maker provides them to apps; dual camera needs a phone that can use two cameras at once.
+- **Size and speed:** about 4 MB to download; opens in about 0.6 s and uses about 51 MB of its own memory on the Android emulator ([docs/performance.md](docs/performance.md)).
+- Want to check the download first? See [Verifying downloads](#verifying-downloads).
+
+### Obtainium
+
+[Obtainium](https://github.com/ImranR98/Obtainium) installs and updates apps straight from their GitHub releases.
+
+1. Install Obtainium.
+2. Tap **Add App** and paste `https://github.com/Lin8x/FluidCamera`.
+3. Tap **Add**. Obtainium picks the right APK for your phone and tells you when there's an update.
+
+Turn on "Include pre-releases" in Obtainium only if you want beta versions.
+
+### F-Droid
+
+Coming soon. FluidCamera is ready for F-Droid (its metadata is in this repository, and F-Droid builds have no network permission and leave updates to F-Droid), but it isn't in the F-Droid repository yet. Until then, use [Obtainium](#obtainium) or the [direct download](#android).
+
+<br>
+
+# Updating and uninstalling
+
+- **Updating:** FluidCamera checks GitHub once a day and tells you when there's a new version (Settings › About and updates). Tap **Update now**: it downloads the APK for your phone, checks its SHA-256 and signing certificate, and hands it to Android's installer. You can switch to "download, then ask", pick the beta channel, check weekly, or turn automatic checks off. Installed through F-Droid or Obtainium? Those apps handle updates. See [docs/updating.md](docs/updating.md).
+- **Uninstalling:** long-press FluidCamera's icon and choose **Uninstall**, or go to Android Settings › Apps › FluidCamera › Uninstall. This also deletes background captures still in FluidCamera's private storage, so move the ones you want to keep to the gallery first. Photos and videos saved to the gallery, an SD card or a folder you picked stay where they are.
+
+<br>
+
+# Verifying downloads
+
+Every release has a `SHA256SUMS` file, signed with FluidCamera's release key as `SHA256SUMS.asc`, and every APK is signed with the same Android certificate.
+
+- **Release key** (OpenPGP, Ed25519): `FluidCamera Releases <lin8x.github@gmail.com>`, in [docs/release-key.asc](docs/release-key.asc) and on keys.openpgp.org
+
+  ```
+  D461 FE37 0E59 85DA D833  1679 9208 8D35 3DEC 9656
+  ```
+
+- **APK signing certificate** (SHA-256):
+
+  ```
+  B3:2B:0A:2F:FE:75:D9:F6:B5:D4:E5:9E:36:B3:3E:18:47:D7:01:BF:23:AD:F1:83:A5:C5:64:8D:E3:55:8C:E6
+  ```
+
+Quick check on a computer, in the folder with your downloads:
+
+```sh
+gpg --import release-key.asc
+gpg --verify SHA256SUMS.asc SHA256SUMS
+sha256sum -c --ignore-missing SHA256SUMS
+```
+
+On the phone, [AppVerifier](https://github.com/soupslurpr/AppVerifier) can compare the installed app with the certificate above, and FluidCamera's About screen says whether your copy matches. Step-by-step instructions: [docs/verify.md](docs/verify.md).
+
+<br>
+
+# Security and privacy
+
+- **No location.** FluidCamera doesn't have the location permission, so it can't save where a photo was taken.
+- **Less metadata.** Your phone's make, model and serial number are removed from photos by default.
+- **No network** except the update check against GitHub Releases, which sends no personal data. No accounts, ads, analytics or crash reports. F-Droid builds have no network permission at all.
+- **Private background captures.** Background video and photos go to FluidCamera's private storage by default, so they don't show up in your gallery or in other apps. Android's app sandbox protects that storage. It is **not encrypted** yet: the encrypted vault is [coming later](#coming-later) ([docs/encryption.md](docs/encryption.md)).
+- **Nothing hidden.** While background capture runs, Android's camera or microphone indicator and FluidCamera's notification always show. FluidCamera never tries to hide them.
+
+More in [docs/privacy.md](docs/privacy.md) and [docs/background-capture.md](docs/background-capture.md).
+
+<br>
+
+# Building from source
+
+You need a JDK 17 or newer and the Android SDK. The setup script gets both:
+
+```sh
+git clone https://github.com/Lin8x/FluidCamera.git
+cd FluidCamera
+./scripts/setup.sh
+./scripts/build.sh release
+```
+
+The APKs land in `dist/`, signed with your debug key (so they can't update an official install). `./scripts/dev.sh` installs and opens a debug build on a connected phone. See [docs/building.md](docs/building.md), including the F-Droid build.
+
+<br>
+
+# Documentation
+
+- [Installation](docs/installation.md): which APK, Obtainium, F-Droid
+- [Updating](docs/updating.md): the in-app updater, channels and what it checks
+- [Verifying downloads](docs/verify.md): GPG, checksums and the APK certificate
+- [Privacy](docs/privacy.md): what FluidCamera stores, removes and never touches
+- [Background capture](docs/background-capture.md): how it works and Android's limits
+- [Performance](docs/performance.md): targets and how they're measured
+- [Building](docs/building.md): from source, release builds and the F-Droid build
+- [Translating](docs/translating.md): adding a language
+- [Encryption](docs/encryption.md): what's encrypted today (nothing yet) and the vault plan
+- [Mockups](mockups/README.md): the approved designs
+- [Changelog](CHANGELOG.md)
+
+<br>
+
+# Contributing
+
+Issues are welcome: bugs, ideas and reports from your phone all help. Outside pull requests are reviewed and merged locally into `main`. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md).
+
+<br>
+
+# Security
+
+Please report security problems privately. See [SECURITY.md](SECURITY.md).
+
+<br>
+
+# License
+
+[Apache License 2.0](LICENSE). Copyright 2026 Lin8x. See [NOTICE](NOTICE).

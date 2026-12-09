@@ -1,0 +1,18 @@
+FluidCamera
+Copyright 2026 Lin8x and the FluidCamera contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+FluidCamera is an independent project. It is not affiliated with, endorsed by,
+or sponsored by Google LLC or any phone maker. Android is a trademark of
+Google LLC. All product names and trademarks are the property of their
+respective owners and are used only to describe compatibility.
+
+The download button artwork in docs/images (get-*.svg, store-*.svg) comes from
+FluidMessages (https://github.com/Lin8x/FluidMessages) and OpenPacketLab
+(https://github.com/Lin8x/OpenPacketLab), Apache-2.0, by the same maintainer.
+
+The app uses these libraries under their own licenses: AndroidX (Activity,
+Compose, Material 3, Material Icons, CameraX, Lifecycle, WorkManager,
+ExifInterface, DocumentFile, ProfileInstaller) and Jetpack Compose, all
+Apache-2.0. The tests use JUnit 4 (EPL-1.0) and org.json (Public Domain).

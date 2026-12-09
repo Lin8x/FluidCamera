@@ -1,0 +1,32 @@
+FluidCamera is a free and open source camera for people who want a capable camera that keeps their photos private. It needs no Google Play Services, has no accounts, ads, analytics or crash reports, and doesn't have the location permission at all.
+
+<b>Photo and video</b>
+<ul>
+<li>Photo and Video switches with their own modes: Normal, plus Night and Portrait on phones whose maker provides them.</li>
+<li>Take photos while recording video: the small button beside the shutter, or volume up.</li>
+<li>Zoom from the widest lens (for example .5×) up to 200× for photos, with pinch, a drag dial with haptic ticks, and lens buttons. Video zooms up to the camera's own maximum.</li>
+<li>Flash off, auto or on, and a separate torch with brightness control on Android 13+ phones that support it.</li>
+<li>Dual camera: the front camera as a picture-in-picture inside your video, on phones that support it.</li>
+<li>Timer, aspect ratio (4:3, 16:9, 1:1), tap to focus and a grid.</li>
+</ul>
+
+<b>Background capture</b>
+Background video and Background photo keep running with the screen off or the app closed. Each has its own saved settings: rear or front camera (or audio only) at any zoom, dual camera, quality, microphone, torch or flash, where to save, loop recording, split files, a photo every few seconds or on each volume-up press, stop after a time or at low battery or storage, start and stop vibration or sound, and a small floating preview you can drag around. Captures go to FluidCamera's private storage by default, hidden from your gallery, and you can move them to the gallery any time. Android's camera indicator and notification always show; FluidCamera never hides them.
+
+Start and stop it from the home screen widget, two quick settings tiles, or by long-pressing volume down on the camera screen.
+
+<b>Privacy</b>
+<ul>
+<li>Location is never saved.</li>
+<li>Your phone's make, model and serial number are removed from photos by default.</li>
+<li>This F-Droid build never connects to the internet.</li>
+</ul>
+
+<b>Also</b>
+<ul>
+<li>A review screen to swipe through FluidCamera's photos and videos, share them, see their details or delete them to the system trash.</li>
+<li>Edit opens the photo in your favorite editor app.</li>
+<li>About shows whether your copy is signed with the official FluidCamera key.</li>
+</ul>
+
+English only for now; translations are welcome.

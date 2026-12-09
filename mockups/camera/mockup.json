@@ -1,0 +1,32 @@
+{
+  "name": "camera",
+  "title": "FluidCamera app: viewfinder, modes, review, background recorder, vault, settings",
+  "artifact": "https://claude.ai/artifact/UNe6bcqZnqTyZaC3r6zHmQ",
+  "status": "approved",
+  "approved": "2026-12-09",
+  "approved_version": "0.1.0 (before first release)",
+  "approved_commit": null,
+  "sources": [
+    "app/src/main/kotlin/io/github/lin8x/fluidcamera/ui/**",
+    "app/src/main/kotlin/io/github/lin8x/fluidcamera/CameraController.kt",
+    "app/src/main/res/layout/widget_capture.xml"
+  ],
+  "notes": [
+    "Android only (Dan, 2026-12-09).",
+    "No built-in photo editor: Edit hands a copy to the user's editor app, with a default in Settings (Dan, 2026-12-09).",
+    "On-device AI enhancement is capture-time only (multi-frame HDR, night stacking, denoise, super-resolution), fully offline, keeps the original.",
+    "Background capture is a main mode with two kinds, Background video and Background photo, each with saved defaults editable in the mode, Settings and the home screen widget. No named presets (Dan, 2026-12-09). Android's notification and camera dot always show.",
+    "One location setting (never saved by default), not separate remove/add toggles (Dan, 2026-12-09).",
+    "Camera notices show as a small pill at the top of the preview, not over the controls (Dan, 2026-12-09).",
+    "Background captures save to FluidCamera's private storage by default, with Move to gallery or vault (Dan, 2026-12-09).",
+    "Tiny draggable floating preview while background capture runs (Dan, 2026-12-09).",
+    "Photos can be taken in video modes and during any recording, including background video (Dan, 2026-12-09).",
+    "Camera choices show zoom numbers (Rear 1×, 0.6×, 2×, 5×, Front 1×, 0.8×) (Dan, 2026-12-09).",
+    "Background mode decluttered: preview stays visible, settings moved to a tabbed Background settings screen with schedules and auto-start (Dan asked to study other background camera apps, 2026-12-09).",
+    "Free zoom: any value from the ultra-wide minimum (.5×) to 200× in the camera (drag dial, wheel, pinch) and for background capture (Dan, 2026-12-09).",
+    "Photo and Video are two separate switches above the shutter, with each one's sub-modes in a row just above (Dan, 2026-12-09).",
+    "Torch and Dual camera are general top-bar options in every mode that supports them, including Video and Background (Dan, 2026-12-09).",
+    "Top bar decluttered: timer, aspect ratio and enhancement sit behind an expand button.",
+    "Approved by Dan on 2026-12-09 (\"ok release it!\")."
+  ]
+}

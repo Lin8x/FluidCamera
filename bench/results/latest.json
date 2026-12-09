@@ -1,0 +1,16 @@
+{
+  "version": "0.1.0",
+  "commit": "none",
+  "date": "2026-12-09T22:33:35Z",
+  "device": "sdk_gphone64_x86_64 (API 36)",
+  "emulator": true,
+  "cold_start_ms": 618,
+  "warm_start_ms": 57,
+  "frame_cpu_p50_ms": 7.7,
+  "frame_cpu_p90_ms": 14.1,
+  "frame_cpu_p99_ms": 33,
+  "memory_mb": 50.8,
+  "memory_rss_total_mb": 159.1,
+  "apk_mb_per_abi": 4.09,
+  "apk_mb_universal": 4.30
+}

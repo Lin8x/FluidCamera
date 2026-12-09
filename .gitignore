@@ -1,0 +1,15 @@
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+.kotlin/
+captures/
+dist/
+*.p12
+*.jks
+*.keystore
+*SECRET*
+bench/results/*.tmp
+# smoke test screenshots (scripts/test.sh --device); also covered by build/
+build/smoke/

@@ -1,0 +1,30 @@
+Categories:
+  - Multimedia
+License: Apache-2.0
+AuthorName: Lin8x
+AuthorEmail: lin8x.github@gmail.com
+SourceCode: https://github.com/Lin8x/FluidCamera
+IssueTracker: https://github.com/Lin8x/FluidCamera/issues
+Changelog: https://github.com/Lin8x/FluidCamera/blob/main/CHANGELOG.md
+
+AutoName: FluidCamera
+
+RepoType: git
+Repo: https://github.com/Lin8x/FluidCamera.git
+
+Builds:
+  - versionName: 0.1.0
+    versionCode: 100
+    commit: v0.1.0
+    subdir: app
+    gradle:
+      - yes
+    gradleprops:
+      - fdroid=true
+
+AllowedAPKSigningKeys: b32b0a2ffe75d9f6b5d4e59e36b33e1847d701bf23adf183a5c5648de3558ce6
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$
+CurrentVersion: 0.1.0
+CurrentVersionCode: 100

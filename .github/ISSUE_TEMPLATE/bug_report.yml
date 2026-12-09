@@ -1,0 +1,55 @@
+name: Report a bug
+description: Something in FluidCamera doesn't work the way it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for helping! Please don't attach photos or videos of people, places or documents you want to keep private.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to try it
+      placeholder: |
+        1. Open Video › Background
+        2. Turn on Loop recording
+        3. ...
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      multiple: true
+      options: [Photo, Video, Zoom, Flash or torch, Dual camera, Background video or photo, Widget or quick settings tiles, Review screen, Settings, Updates, Building or scripts, Something else]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: FluidCamera version
+      description: Settings › About shows it, and whether your copy matches the official signing key.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+      placeholder: "Pixel 8, Android 16"
+    validations:
+      required: true
+  - type: dropdown
+    id: from
+    attributes:
+      label: Installed from
+      options: [GitHub Releases, Obtainium, F-Droid, Built it myself, Somewhere else]
+  - type: textarea
+    id: logs
+    attributes:
+      label: Screenshots or logs
+      description: Optional. A crash log helps a lot (adb logcat -b crash -d). Please remove anything private.

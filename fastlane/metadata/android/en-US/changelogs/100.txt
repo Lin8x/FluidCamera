@@ -1,0 +1,1 @@
+First release: Photo and Video with Night and Portrait where the phone supports them, zoom up to 200×, flash and torch, dual camera, timer and grid. Background video and photo with the screen off, a home screen widget and quick settings tiles. No location, phone details removed from photos, no network in F-Droid builds.
