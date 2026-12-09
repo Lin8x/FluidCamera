@@ -1,0 +1,5 @@
+- The floating preview now appears in background capture. FluidCamera asks for "Display over other apps" first, and the preview is on (tiny) by default.
+- Bigger viewfinder: photos use the full screen width, and video fills the viewfinder.
+- Sharper photos: full sensor resolution, best-quality processing, JPEG quality 95, and the phone's HDR where it has it.
+- Video records in 4K by default where the phone supports it.
+- New app icon.
