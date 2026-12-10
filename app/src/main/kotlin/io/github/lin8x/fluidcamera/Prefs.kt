@@ -131,6 +131,9 @@ class Prefs(context: Context) {
         set(v) = sp.edit { putBoolean("openToPhoto", v) }
 
     // Camera screen
+    var proRaw: Boolean
+        get() = sp.getBoolean("proRaw", false)
+        set(v) = sp.edit { putBoolean("proRaw", v) }
     var grid: Boolean
         get() = sp.getBoolean("grid", false)
         set(v) = sp.edit { putBoolean("grid", v) }

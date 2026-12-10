@@ -70,6 +70,12 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     var busyShots by mutableIntStateOf(0)
     var hasNight by mutableStateOf(false)
     var hasPortrait by mutableStateOf(false)
+    var hasSlowMo by mutableStateOf(false)
+    /** Pro mode's manual settings (kept while the app runs) and its RAW switch (saved). */
+    var manual by mutableStateOf(Manual()); private set
+    var raw by mutableStateOf(prefs.proRaw)
+    var proCaps by mutableStateOf(ProCaps())
+    val qr = QrScanner()
     var hasFront by mutableStateOf(true)
     var dualSupported by mutableStateOf(prefs.dualSupported)
     /** The device's rotation as a multiple of 90°, for photos and for turning the icons. */
@@ -86,7 +92,11 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     val lensFront get() = if (background) prefs.bg(bgKind).front else front
     val modes: List<Mode> get() = buildList {
         if (category == Category.PHOTO) { if (hasNight) add(Mode.NIGHT); if (hasPortrait) add(Mode.PORTRAIT) }
+        if (category == Category.VIDEO && hasSlowMo) add(Mode.SLOWMO)
         add(Mode.NORMAL)
+        if (category == Category.PHOTO) add(Mode.PRO)
+        if (category == Category.VIDEO) add(Mode.TIMELAPSE)
+        if (mode == Mode.QR) add(Mode.QR)
         if (!prefs.hideBg || bgRevealed || mode == Mode.BACKGROUND) add(Mode.BACKGROUND)
     }
     /** A hidden Background mode was revealed by the hold gesture (until FluidCamera leaves the screen). */
@@ -163,12 +173,15 @@ class CameraController(private val context: Context, private val owner: Lifecycl
             try {
                 cameraError = null
                 info = rig.bind(owner, RigConfig(
-                    front = useFront, photo = true, video = v, preview = pv.surfaceProvider,
+                    front = useFront, photo = mode != Mode.QR, video = v, preview = pv.surfaceProvider,
+                    pro = mode == Mode.PRO, raw = raw, analyzer = if (mode == Mode.QR) qr.analyzer else null,
                     ratio = if (video) Ratio.R16_9 else ratio, quality = quality, extension = ext,
                     dual = dual && v, targetRotation = intArrayOf(Surface.ROTATION_0, Surface.ROTATION_90, Surface.ROTATION_180, Surface.ROTATION_270)[deviceRotation],
                 ))
                 if (dual && !info.dual && v) { dual = false; notice = R.string.notice_dual_failed }
                 if (!useFront) prefs.rearMinZoom = info.minZoom
+                proCaps = rig.pro
+                if (mode == Mode.PRO) rig.applyManual(manual)
                 bound = true
                 if (bgd != null) { zoom = bgd.zoom; extraCrop = 1f; rig.setZoom(bgd.zoom).let { zoom = it; extraCrop = rig.extraCrop } }
                 else zoomTo(if (zoom < info.minZoom) 1f else zoom)
@@ -245,10 +258,14 @@ class CameraController(private val context: Context, private val owner: Lifecycl
         if (recording || m == mode) return
         if (m == Mode.BACKGROUND && prefs.lockBgMode && !Lock.isOpen(context, LockArea.BACKGROUND)) { onNeedBgUnlock?.invoke(); return }
         if (m == Mode.BACKGROUND) bgRevealed = true
+        if (mode == Mode.QR) qr.dismiss()
         mode = m
         if (m == Mode.BACKGROUND) { torch = false }
         rebind()
     }
+
+    fun updateManual(m: Manual) { manual = m; rig.applyManual(m) }
+    fun toggleRaw() { raw = !raw; prefs.proRaw = raw; rebind() }
 
     /** Back to Photo > Normal ("When the camera opens: Photo camera"). */
     fun resetToPhoto() {

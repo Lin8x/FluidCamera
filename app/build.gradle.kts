@@ -126,6 +126,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-service:2.11.1")
     implementation("androidx.work:work-runtime:2.12.0")
     implementation("androidx.exifinterface:exifinterface:1.4.2")
+    // QR and barcode reading, fully on the phone (no Google Play Services).
+    implementation("com.google.zxing:core:3.5.4")
     implementation("androidx.documentfile:documentfile:1.1.0")
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     baselineProfile(project(":baselineprofile"))

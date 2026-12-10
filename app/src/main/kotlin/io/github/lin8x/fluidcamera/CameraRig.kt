@@ -12,6 +12,12 @@ import android.os.ParcelFileDescriptor
 import android.util.Log
 import android.util.Rational
 import android.view.Surface
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CaptureRequest
+import androidx.camera.camera2.interop.Camera2CameraControl
+import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.CaptureRequestOptions
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CompositionSettings
@@ -66,7 +72,33 @@ data class RigConfig(
     val extension: Int = ExtensionMode.NONE,
     val dual: Boolean = false,
     val fastShutter: Boolean = true,
+    /** Pro mode: no extension, manual controls allowed, RAW + JPEG when [raw] and the camera can. */
+    val pro: Boolean = false,
+    val raw: Boolean = false,
+    /** QR scanning: an image analysis stream goes to this. */
+    val analyzer: androidx.camera.core.ImageAnalysis.Analyzer? = null,
     val targetRotation: Int = Surface.ROTATION_0,
+)
+
+/** What Pro mode can set on the bound camera. */
+data class ProCaps(
+    val manualSensor: Boolean = false,
+    val iso: android.util.Range<Int>? = null,
+    val exposureNs: android.util.Range<Long>? = null,
+    /** Closest focus in diopters (0 = fixed focus). */
+    val minFocus: Float = 0f,
+    val raw: Boolean = false,
+    val ev: android.util.Range<Int> = android.util.Range(0, 0),
+    val evStep: Float = 0f,
+)
+
+/** Manual settings for Pro mode; null means automatic. */
+data class Manual(
+    val iso: Int? = null,
+    val shutterNs: Long? = null,
+    val focus: Float? = null,
+    val awb: Int = android.hardware.camera2.CaptureRequest.CONTROL_AWB_MODE_AUTO,
+    val ev: Int = 0,
 )
 
 /** What the bound camera can do. */
@@ -99,10 +131,14 @@ class CameraRig(private val context: Context) {
     private var bound = listOf<UseCase>()
     private var config = RigConfig()
     var info = RigInfo(); private set
+    var pro = ProCaps(); private set
+    /** This bind writes a RAW (DNG) file next to each JPEG. */
+    var rawOn = false; private set
     /** The part of the zoom FluidCamera does itself, by cropping (1 = none). The preview scales by it too. */
     var extraCrop = 1f; private set
     var zoom = 1f; private set
     val recordingNow get() = recording != null
+    private val analysisExecutor = Executors.newSingleThreadExecutor { Thread(it, "fluidcamera-scan").apply { priority = Thread.MIN_PRIORITY } }
     private val io = Executors.newSingleThreadExecutor { Thread(it, "fluidcamera-save").apply { priority = Thread.NORM_PRIORITY - 1 } }
     private val main get() = ContextCompat.getMainExecutor(app)
     private val lowRam = (app.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).isLowRamDevice
@@ -171,9 +207,21 @@ class CameraRig(private val context: Context) {
             .setResolutionSelector(photoRes)
             .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
             .setJpegQuality(95)
+            .apply {
+                val formats = runCatching { ImageCapture.getImageCaptureCapabilities(p.getCameraInfo(selector(cfg.front))).supportedOutputFormats }.getOrDefault(emptySet())
+                if (cfg.pro && cfg.raw && ImageCapture.OUTPUT_FORMAT_RAW_JPEG in formats) setOutputFormat(ImageCapture.OUTPUT_FORMAT_RAW_JPEG)
+            }
             .setTargetRotation(cfg.targetRotation)
             .build() else null
         ic?.let { cases += it }
+        // QR scanning: a small, latest-frame-only stream, so the preview never waits for it.
+        cfg.analyzer?.let { an ->
+            cases += androidx.camera.core.ImageAnalysis.Builder()
+                .setResolutionSelector(ResolutionSelector.Builder().setAspectRatioStrategy(ratio)
+                    .setResolutionStrategy(ResolutionStrategy(android.util.Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build())
+                .setBackpressureStrategy(androidx.camera.core.ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .build().also { it.setAnalyzer(analysisExecutor, an) }
+        }
         val vc = if (cfg.video) videoCaptureFor(cfg).also { cases += it } else null
         val group = UseCaseGroup.Builder().apply {
             cases.forEach { addUseCase(it) }
@@ -181,11 +229,12 @@ class CameraRig(private val context: Context) {
             if (!cfg.video) setViewPort(ViewPort.Builder(Rational(cfg.ratio.w, cfg.ratio.h), cfg.targetRotation).build())
         }.build()
         var sel = selector(cfg.front)
-        if (cfg.extension != ExtensionMode.NONE && !cfg.video) {
+        if (cfg.extension != ExtensionMode.NONE && !cfg.video && !cfg.pro && cfg.analyzer == null) {
             extensionsManager()?.takeIf { it.isExtensionAvailable(sel, cfg.extension) }?.let { sel = it.getExtensionEnabledCameraSelector(sel, cfg.extension) }
         }
         val cam = p.bindToLifecycle(owner, sel, group)
         camera = cam; imageCapture = ic; videoCapture = vc; bound = cases
+        rawOn = ic?.outputFormat == ImageCapture.OUTPUT_FORMAT_RAW_JPEG
         return finishBind(cam, photoInVideo = cfg.video && ic != null, dual = false)
     }
 
@@ -241,7 +290,47 @@ class CameraRig(private val context: Context) {
             mustPlayShutterSound = runCatching { androidx.camera.core.CameraInfo.mustPlayShutterSound() }.getOrDefault(false),
         )
         extraCrop = 1f; zoom = 1f
+        pro = proCaps(cam)
+        if (!config.pro) runCatching { Camera2CameraControl.from(cam.cameraControl).clearCaptureRequestOptions() }
         return info
+    }
+
+    @androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
+    private fun proCaps(cam: Camera): ProCaps = runCatching {
+        val ci = Camera2CameraInfo.from(cam.cameraInfo)
+        val caps = ci.getCameraCharacteristic(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES) ?: IntArray(0)
+        val es = cam.cameraInfo.exposureState
+        ProCaps(
+            manualSensor = CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR in caps,
+            iso = ci.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE),
+            exposureNs = ci.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE),
+            minFocus = ci.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f,
+            raw = CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_RAW in caps,
+            ev = if (es.isExposureCompensationSupported) es.exposureCompensationRange else android.util.Range(0, 0),
+            evStep = es.exposureCompensationStep.toFloat(),
+        )
+    }.getOrDefault(ProCaps())
+
+    /** Pro mode's manual ISO, shutter, focus, white balance and exposure. */
+    @androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
+    fun applyManual(m: Manual) {
+        val cam = camera ?: return
+        val b = CaptureRequestOptions.Builder()
+        if (pro.manualSensor && (m.iso != null || m.shutterNs != null)) {
+            val iso = (m.iso ?: 200).let { v -> pro.iso?.let { v.coerceIn(it.lower, it.upper) } ?: v }
+            val t = (m.shutterNs ?: 16_666_667L).let { v -> pro.exposureNs?.let { v.coerceIn(it.lower, it.upper) } ?: v }
+            b.setCaptureRequestOption(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
+            b.setCaptureRequestOption(CaptureRequest.SENSOR_SENSITIVITY, iso)
+            b.setCaptureRequestOption(CaptureRequest.SENSOR_EXPOSURE_TIME, t)
+            b.setCaptureRequestOption(CaptureRequest.SENSOR_FRAME_DURATION, maxOf(t, 33_333_333L))
+        }
+        if (m.focus != null && pro.minFocus > 0f) {
+            b.setCaptureRequestOption(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
+            b.setCaptureRequestOption(CaptureRequest.LENS_FOCUS_DISTANCE, m.focus.coerceIn(0f, pro.minFocus))
+        }
+        b.setCaptureRequestOption(CaptureRequest.CONTROL_AWB_MODE, m.awb)
+        runCatching { Camera2CameraControl.from(cam.cameraControl).setCaptureRequestOptions(b.build()) }
+        if (pro.ev.upper > pro.ev.lower) runCatching { cam.cameraControl.setExposureCompensationIndex(m.ev.coerceIn(pro.ev.lower, pro.ev.upper)) }
     }
 
     private fun unbindInternal(p: ProcessCameraProvider) {
@@ -305,6 +394,7 @@ class CameraRig(private val context: Context) {
         val ic = imageCapture ?: return done(null)
         val crop = extraCrop
         val tmp = File(cache ?: app.cacheDir, "capture-${System.nanoTime()}.jpg")
+        if (rawOn) { takeRawPair(ic, tmp, saveTo, folderUri, stripDevice, crop, done); return }
         ic.takePicture(ImageCapture.OutputFileOptions.Builder(tmp).build(), io, object : ImageCapture.OnImageSavedCallback {
             override fun onImageSaved(output: ImageCapture.OutputFileResults) {
                 val saved = runCatching {
@@ -322,6 +412,33 @@ class CameraRig(private val context: Context) {
                 Log.w(TAG, "Photo failed", e); tmp.delete(); main.execute { done(null) }
             }
         })
+    }
+
+    /** RAW + JPEG: the DNG is saved as it is (beside the JPEG, same name); the JPEG gets the usual clean-up. */
+    private fun takeRawPair(ic: ImageCapture, tmp: File, saveTo: SaveTo, folderUri: String, stripDevice: Boolean, crop: Float, done: (Saved?) -> Unit) {
+        val rawTmp = File(tmp.parentFile, tmp.nameWithoutExtension + ".dng")
+        val now = System.currentTimeMillis()
+        val base = Media.name(video = false, now = now).substringBeforeLast('.')
+        var left = 2
+        var jpeg: Saved? = null
+        fun finishOne() { left--; if (left == 0) main.execute { done(jpeg) } }
+        fun store(file: File, name: String, isJpeg: Boolean) = runCatching {
+            if (isJpeg) Media.finishPhoto(file, stripDevice, crop, lowRam)
+            val dest = Media.create(app, saveTo, folderUri, name, video = false) ?: Media.create(app, SaveTo.GALLERY, "", name, video = false)!!
+            try { Media.copyInto(app, file, dest); Media.publish(app, dest) } catch (e: Exception) { Media.discard(app, dest); throw e }
+            if (isJpeg) jpeg = Saved(dest, video = false, time = now)
+        }.onFailure { Log.w(TAG, "Saving ${file.extension} failed", it); file.delete() }
+        ic.takePicture(ImageCapture.OutputFileOptions.Builder(rawTmp).build(), ImageCapture.OutputFileOptions.Builder(tmp).build(), io,
+            object : ImageCapture.OnImageSavedCallback {
+                override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                    val isRaw = output.imageFormat == ImageFormat.RAW_SENSOR
+                    store(if (isRaw) rawTmp else tmp, base + if (isRaw) ".dng" else ".jpg", isJpeg = !isRaw)
+                    finishOne()
+                }
+                override fun onError(e: ImageCaptureException) {
+                    Log.w(TAG, "RAW photo failed", e); tmp.delete(); rawTmp.delete(); left = 0; main.execute { done(null) }
+                }
+            })
     }
 
     /**
@@ -360,7 +477,7 @@ class CameraRig(private val context: Context) {
 
     fun close() {
         unbind()
-        io.shutdown()
+        io.shutdown(); analysisExecutor.shutdown()
     }
 
     companion object { const val TAG = "FluidCamera" }

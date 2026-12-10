@@ -63,6 +63,7 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.NoPhotography
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PictureInPicture
 import androidx.compose.material.icons.filled.RadioButtonChecked
@@ -170,9 +171,11 @@ fun CameraScreen(
             else {
                 Viewfinder(c, bgRunning = bg != null, onBgSettings = { onBgSettings(c.bgKind) })
                 if (bg != null) BackgroundRunningPanel(c, onBgCaptures)
+                else if (c.mode == Mode.QR) Box(Modifier.align(Alignment.BottomCenter)) { QrCard(c) }
             }
         }
 
+        if (c.mode == Mode.PRO && c.bound && bg == null && c.hasCameraPermission) ProPanel(c)
         // Zoom
         Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) {
             if (c.hasCameraPermission && bg == null && c.bound) ZoomBar(c, iconRot)
@@ -553,6 +556,20 @@ private fun ModeStrip(c: CameraController) {
                 modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on && m == Mode.BACKGROUND) Color.White.copy(alpha = .12f) else Color.Transparent)
                     .clickable(enabled = !c.recording) { view.tick(); c.selectMode(m) }.padding(horizontal = 12.dp, vertical = 6.dp)
                     .semantics { selected = on; role = Role.Tab })
+        }
+        // More: the tools that aren't everyday modes (QR codes).
+        if (c.category == Category.PHOTO && !c.recording) item {
+            var open by remember { mutableStateOf(false) }
+            Box {
+                Text(stringResource(R.string.mode_more), color = Color.White.copy(alpha = .85f), fontWeight = FontWeight.Medium, fontSize = 14.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).clickable { view.tick(); open = true }.padding(horizontal = 12.dp, vertical = 6.dp)
+                        .semantics { role = Role.Button })
+                androidx.compose.material3.DropdownMenu(open, onDismissRequest = { open = false }) {
+                    androidx.compose.material3.DropdownMenuItem(text = { Text(stringResource(R.string.mode_qr)) },
+                        leadingIcon = { Icon(Icons.Filled.QrCodeScanner, null) },
+                        onClick = { open = false; c.selectMode(Mode.QR) })
+                }
+            }
         }
     }
 }

@@ -44,9 +44,13 @@ object Media {
     fun collection(video: Boolean, volume: String = MediaStore.VOLUME_EXTERNAL_PRIMARY): Uri =
         if (video) MediaStore.Video.Media.getContentUri(volume) else MediaStore.Images.Media.getContentUri(volume)
 
+    fun mime(name: String, video: Boolean, audio: Boolean) = when {
+        audio -> "audio/mp4"; video -> "video/mp4"; name.endsWith(".dng") -> "image/x-adobe-dng"; else -> "image/jpeg"
+    }
+
     fun pendingValues(name: String, video: Boolean, audio: Boolean = false): ContentValues = ContentValues().apply {
         put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-        put(MediaStore.MediaColumns.MIME_TYPE, if (audio) "audio/mp4" else if (video) "video/mp4" else "image/jpeg")
+        put(MediaStore.MediaColumns.MIME_TYPE, mime(name, video, audio))
         put(MediaStore.MediaColumns.RELATIVE_PATH, if (audio) "Recordings/FluidCamera" else RELATIVE)
         put(MediaStore.MediaColumns.IS_PENDING, 1)
     }
@@ -65,8 +69,7 @@ object Media {
             SaveTo.FOLDER -> folderUri.takeIf { it.isNotEmpty() }?.let { tree ->
                 val dir = DocumentFile.fromTreeUri(context, Uri.parse(tree)) ?: return null
                 if (!dir.canWrite()) return null
-                val mime = if (audio) "audio/mp4" else if (video) "video/mp4" else "image/jpeg"
-                dir.createFile(mime, name.substringBeforeLast('.'))?.uri
+                dir.createFile(mime(name, video, audio), name.substringBeforeLast('.'))?.uri
             }
         }
     }

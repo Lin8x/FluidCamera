@@ -325,4 +325,20 @@
     <string name="set_bg_name_label">Name</string>
     <string name="set_bg_name_help">%d / 16. Leave empty for \"Background\"</string>
     <string name="save">Save</string>
+    <string name="pro_auto">Auto</string>
+    <string name="pro_shutter_auto">Shutter auto</string>
+    <string name="pro_focus_auto">Focus auto</string>
+    <string name="pro_wb">WB</string>
+    <string name="pro_raw">RAW</string>
+    <string name="wb_auto">Auto</string>
+    <string name="wb_daylight">Daylight</string>
+    <string name="wb_cloudy">Cloudy</string>
+    <string name="wb_shade">Shade</string>
+    <string name="wb_tungsten">Tungsten</string>
+    <string name="wb_fluorescent">Fluorescent</string>
+    <string name="qr_hint">Point at a QR code or barcode</string>
+    <string name="qr_open">Open</string>
+    <string name="qr_copy">Copy</string>
+    <string name="qr_share">Share</string>
+    <string name="qr_again">Scan again</string>
 </resources>
