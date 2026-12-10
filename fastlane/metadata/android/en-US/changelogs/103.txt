@@ -1,0 +1,1 @@
+- Fixed: the "Background mode name" box kept opening by itself every time Settings opened. It now opens only when you tap the row, with Cancel and Save.
