@@ -1,0 +1,5 @@
+- Burst: hold the shutter in Photo or Pro
+- Pro mode: manual ISO, shutter speed, focus, white balance and exposure, plus RAW (DNG) where the camera offers it
+- Slow motion (Video), at 240 or 120 fps where your phone supports it
+- Timelapse (Video): one frame every 0.5, 1, 2 or 5 seconds
+- QR code and barcode scanner (Photo > More), on the phone, no Google services

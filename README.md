@@ -71,6 +71,13 @@ It runs on Android 10 and newer. It doesn't need Google Play Services.
 - Two quick settings tiles
 - An optional setting: long-press volume down on the camera screen to start background video
 
+**Modes and tools**
+- Burst: hold the shutter
+- Pro: manual ISO, shutter speed, focus, white balance and exposure, with RAW (DNG) next to the JPEG where the camera offers it
+- Slow motion at the fastest rate your phone records (often 240 or 120 fps), and Timelapse (one frame every 0.5 to 5 seconds)
+- A QR code and barcode scanner (Photo > More), read entirely on your phone
+- Night and Portrait where your phone's camera offers them
+
 **Privacy**
 - Location is never saved: FluidCamera doesn't have the location permission at all
 - Phone make, model and serial number are removed from photos by default
@@ -93,14 +100,13 @@ It runs on Android 10 and newer. It doesn't need Google Play Services.
 Not in this version, and not shown in the app yet:
 
 - an encrypted vault with a PIN or password, and Move to vault
-- motion photos, GIFs, panorama, Pro (manual) mode, RAW, burst, timelapse and slow motion
-- QR codes, document scanning and text recognition (OCR)
+- motion photos, GIFs and boomerangs, and panorama
+- document scanning and text recognition (OCR)
 - on-device AI enhancement (multi-frame HDR, night stacking, denoise), fully offline
+- hyperlapse, a histogram and focus peaking in Pro
 - schedules and auto-start for background capture (when a Bluetooth device connects, or on the charger)
 - side-by-side dual camera, and dual camera as two separate files
-- video zoom past the camera's own maximum
 - location in photos as an opt-in setting
-- long-press volume down to start background capture with the screen off
 - more languages
 
 <br>
