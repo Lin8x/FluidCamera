@@ -176,6 +176,8 @@ fun CameraScreen(
         }
 
         if (c.mode == Mode.PRO && c.bound && bg == null && c.hasCameraPermission) ProPanel(c)
+        if (c.mode == Mode.TIMELAPSE && c.video && bg == null && c.hasCameraPermission) TimelapsePanel(c)
+        if (c.mode == Mode.SLOWMO && c.video && c.bound && bg == null) SlowMoLabel(c)
         // Zoom
         Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) {
             if (c.hasCameraPermission && bg == null && c.bound) ZoomBar(c, iconRot)

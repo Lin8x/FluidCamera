@@ -341,4 +341,6 @@
     <string name="qr_copy">Copy</string>
     <string name="qr_share">Share</string>
     <string name="qr_again">Scan again</string>
+    <string name="notice_slowmo_failed">Slow motion didn\'t start on this camera, so this is normal video</string>
+    <string name="slowmo_fps">%1$d fps · %2$d× slower</string>
 </resources>

@@ -74,9 +74,14 @@ data class RigConfig(
     val fastShutter: Boolean = true,
     /** Pro mode: no extension, manual controls allowed, RAW + JPEG when [raw] and the camera can. */
     val pro: Boolean = false,
+    /** Slow motion: a high-speed video session (120 or 240 fps, played back slowed down). */
+    val slowMo: Boolean = false,
     val raw: Boolean = false,
     /** QR scanning: an image analysis stream goes to this. */
     val analyzer: androidx.camera.core.ImageAnalysis.Analyzer? = null,
+    val analysisSize: android.util.Size = android.util.Size(1280, 720),
+    /** Analysis frames as RGBA (timelapse) instead of YUV (QR). */
+    val analysisRgba: Boolean = false,
     val targetRotation: Int = Surface.ROTATION_0,
 )
 
@@ -134,6 +139,9 @@ class CameraRig(private val context: Context) {
     var pro = ProCaps(); private set
     /** This bind writes a RAW (DNG) file next to each JPEG. */
     var rawOn = false; private set
+    /** The current bind is a high-speed (slow motion) session. */
+    var slowMoOn = false; private set
+    private var session: androidx.camera.core.SessionConfig? = null
     /** The part of the zoom FluidCamera does itself, by cropping (1 = none). The preview scales by it too. */
     var extraCrop = 1f; private set
     var zoom = 1f; private set
@@ -178,6 +186,9 @@ class CameraRig(private val context: Context) {
         val p = provider()
         config = cfg
         unbindInternal(p)
+        if (cfg.slowMo && cfg.video) {
+            runCatching { return bindSlowMo(p, owner, cfg) }.onFailure { Log.w(TAG, "Slow motion didn't start", it) }
+        }
         if (cfg.dual && cfg.video) {
             runCatching { bindDual(p, owner, cfg) }.onSuccess { return it }
                 .onFailure { Log.w(TAG, "Dual camera didn't start", it) }
@@ -218,8 +229,10 @@ class CameraRig(private val context: Context) {
         cfg.analyzer?.let { an ->
             cases += androidx.camera.core.ImageAnalysis.Builder()
                 .setResolutionSelector(ResolutionSelector.Builder().setAspectRatioStrategy(ratio)
-                    .setResolutionStrategy(ResolutionStrategy(android.util.Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build())
+                    .setResolutionStrategy(ResolutionStrategy(cfg.analysisSize, ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build())
                 .setBackpressureStrategy(androidx.camera.core.ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .setOutputImageFormat(if (cfg.analysisRgba) androidx.camera.core.ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888 else androidx.camera.core.ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
+                .setTargetRotation(cfg.targetRotation)
                 .build().also { it.setAnalyzer(analysisExecutor, an) }
         }
         val vc = if (cfg.video) videoCaptureFor(cfg).also { cases += it } else null
@@ -237,6 +250,32 @@ class CameraRig(private val context: Context) {
         rawOn = ic?.outputFormat == ImageCapture.OUTPUT_FORMAT_RAW_JPEG
         return finishBind(cam, photoInVideo = cfg.video && ic != null, dual = false)
     }
+
+    /** True if this camera can record high-speed video for slow motion. */
+    suspend fun slowMoSupported(front: Boolean = false): Boolean = runCatching {
+        Recorder.getHighSpeedVideoCapabilities(provider().getCameraInfo(selector(front)))
+            ?.getSupportedQualities(androidx.camera.core.DynamicRange.SDR)?.isNotEmpty() == true
+    }.getOrDefault(false)
+
+    private suspend fun bindSlowMo(p: ProcessCameraProvider, owner: LifecycleOwner, cfg: RigConfig): RigInfo {
+        unbindInternal(p)
+        val sel = selector(cfg.front)
+        val caps = Recorder.getHighSpeedVideoCapabilities(p.getCameraInfo(sel)) ?: error("No high-speed video")
+        val qs = caps.getSupportedQualities(androidx.camera.core.DynamicRange.SDR)
+        val q = listOf(Quality.FHD, Quality.HD).firstOrNull { it in qs } ?: qs.first()
+        val vc = VideoCapture.withOutput(Recorder.Builder().setQualitySelector(QualitySelector.from(q)).build())
+        val preview = Preview.Builder().build().also { it.surfaceProvider = cfg.preview ?: headlessSurface() }
+        // The fastest rate the phone offers (often 240, else 120 fps), recorded to play back slowed down.
+        val ranges = p.getCameraInfo(sel).getSupportedFrameRateRanges(androidx.camera.video.HighSpeedVideoSessionConfig(vc, preview))
+        val best = ranges.filter { it.lower == it.upper }.maxByOrNull { it.upper } ?: ranges.maxByOrNull { it.upper }
+        val sc = if (best != null) androidx.camera.video.HighSpeedVideoSessionConfig(vc, preview, best, true)
+                 else androidx.camera.video.HighSpeedVideoSessionConfig(vc, preview)
+        val cam = p.bindToLifecycle(owner, sel, sc)
+        session = sc; slowMoOn = true; slowMoFps = best?.upper ?: 120
+        camera = cam; imageCapture = null; videoCapture = vc; bound = listOf(preview, vc)
+        return finishBind(cam, photoInVideo = false, dual = false)
+    }
+    var slowMoFps = 0; private set
 
     private suspend fun bindDual(p: ProcessCameraProvider, owner: LifecycleOwner, cfg: RigConfig): RigInfo {
         val (back, front) = dualPair() ?: error("No camera pair")
@@ -336,7 +375,9 @@ class CameraRig(private val context: Context) {
     private fun unbindInternal(p: ProcessCameraProvider) {
         // Dual camera mode has to end with unbindAll; otherwise unbind just ours, so background capture keeps running.
         if (concurrent != null) p.unbindAll()
+        else if (session != null) runCatching { p.unbind(session!!) }.onFailure { p.unbind(*bound.toTypedArray()) }
         else if (bound.isNotEmpty()) p.unbind(*bound.toTypedArray())
+        session = null; slowMoOn = false; rawOn = false
         bound = emptyList()
         camera = null; concurrent = null; imageCapture = null; videoCapture = null
         headless = null

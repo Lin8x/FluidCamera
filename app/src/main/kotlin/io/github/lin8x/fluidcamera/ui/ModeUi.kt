@@ -146,3 +146,26 @@ fun QrCard(c: CameraController) {
         }
     }
 }
+
+/** Timelapse: how often a frame is kept, and how much faster it plays back (at 30 fps). */
+@Composable
+fun TimelapsePanel(c: CameraController) {
+    val view = LocalView.current
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.Center) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (ms in listOf(500L, 1000L, 2000L, 5000L)) {
+                val label = (if (ms < 1000) "0.5 s" else "${ms / 1000} s") + " · ${ms * io.github.lin8x.fluidcamera.Timelapse.FPS / 1000}×"
+                ProChip(label, c.timelapseMs == ms) { if (!c.recording) { view.tick(); c.setTimelapseInterval(ms) } }
+            }
+        }
+    }
+}
+
+/** Slow motion: which speed this phone records at. */
+@Composable
+fun SlowMoLabel(c: CameraController) {
+    val fps = c.rig.slowMoFps
+    if (c.rig.slowMoOn && fps > 0) Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.Center) {
+        ProChip(stringResource(R.string.slowmo_fps, fps, fps / 30), true) {}
+    }
+}

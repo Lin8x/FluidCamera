@@ -76,6 +76,8 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     var raw by mutableStateOf(prefs.proRaw)
     var proCaps by mutableStateOf(ProCaps())
     val qr = QrScanner()
+    val timelapse = Timelapse()
+    var timelapseMs by mutableStateOf(prefs.timelapseMs)
     var hasFront by mutableStateOf(true)
     var dualSupported by mutableStateOf(prefs.dualSupported)
     /** The device's rotation as a multiple of 90°, for photos and for turning the icons. */
@@ -137,7 +139,8 @@ class CameraController(private val context: Context, private val owner: Lifecycl
 
     fun onPause() {
         orientation.disable()
-        if (recording) rig.stopVideo()
+        if (recording) { if (mode == Mode.TIMELAPSE) stopTimelapse() else rig.stopVideo() }
+        if (bursting) stopBurst()
         timerJob?.cancel(); countdown = 0
         torch = false
     }
@@ -149,6 +152,7 @@ class CameraController(private val context: Context, private val owner: Lifecycl
         prefs.hasFront = hasFront
         hasNight = rig.extensionAvailable(ExtensionMode.NIGHT, false)
         hasPortrait = rig.extensionAvailable(ExtensionMode.BOKEH, false)
+        hasSlowMo = rig.slowMoSupported(false)
         dualSupported = rig.dualSupported()
         prefs.dualSupported = dualSupported
     }
@@ -173,14 +177,18 @@ class CameraController(private val context: Context, private val owner: Lifecycl
             try {
                 cameraError = null
                 info = rig.bind(owner, RigConfig(
-                    front = useFront, photo = mode != Mode.QR, video = v, preview = pv.surfaceProvider,
-                    pro = mode == Mode.PRO, raw = raw, analyzer = if (mode == Mode.QR) qr.analyzer else null,
+                    front = useFront, photo = mode != Mode.QR && mode != Mode.TIMELAPSE, video = v && mode != Mode.TIMELAPSE, preview = pv.surfaceProvider,
+                    pro = mode == Mode.PRO, raw = raw, slowMo = mode == Mode.SLOWMO && v,
+                    analyzer = when (mode) { Mode.QR -> qr.analyzer; Mode.TIMELAPSE -> if (v) timelapse.analyzer else null; else -> null },
+                    analysisSize = if (mode == Mode.TIMELAPSE) android.util.Size(1920, 1080) else android.util.Size(1280, 720),
+                    analysisRgba = mode == Mode.TIMELAPSE,
                     ratio = if (video) Ratio.R16_9 else ratio, quality = quality, extension = ext,
                     dual = dual && v, targetRotation = intArrayOf(Surface.ROTATION_0, Surface.ROTATION_90, Surface.ROTATION_180, Surface.ROTATION_270)[deviceRotation],
                 ))
                 if (dual && !info.dual && v) { dual = false; notice = R.string.notice_dual_failed }
                 if (!useFront) prefs.rearMinZoom = info.minZoom
                 proCaps = rig.pro
+                if (mode == Mode.SLOWMO && !rig.slowMoOn) notice = R.string.notice_slowmo_failed
                 if (mode == Mode.PRO) rig.applyManual(manual)
                 bound = true
                 if (bgd != null) { zoom = bgd.zoom; extraCrop = 1f; rig.setZoom(bgd.zoom).let { zoom = it; extraCrop = rig.extraCrop } }
@@ -303,6 +311,7 @@ class CameraController(private val context: Context, private val owner: Lifecycl
             return
         }
         if (!bound) return
+        if (video && mode == Mode.TIMELAPSE) { if (recording) stopTimelapse() else startTimelapse(); return }
         if (video) { if (recording) stopVideo() else startVideo(onNeedMic); return }
         if (countdown > 0) { timerJob?.cancel(); countdown = 0; return }
         if (timer > 0) {
@@ -348,11 +357,41 @@ class CameraController(private val context: Context, private val owner: Lifecycl
 
     private fun startVideo(onNeedMic: () -> Unit) {
         if (mic && !granted(Manifest.permission.RECORD_AUDIO)) { onNeedMic(); return }
-        val ok = rig.startVideo(prefs.saveTo, prefs.folderUri, audio = mic,
+        val ok = rig.startVideo(prefs.saveTo, prefs.folderUri, audio = mic && !rig.slowMoOn,
             onEvent = { e -> if (e is VideoRecordEvent.Start) { recording = true; recordStart = SystemClock.elapsedRealtime() } },
             done = { saved -> recording = false; if (saved != null) gotSaved(saved) else notice = R.string.notice_video_failed })
         if (ok) { playSound(MediaActionSound.START_VIDEO_RECORDING); recording = true; recordStart = SystemClock.elapsedRealtime() }
         else notice = R.string.notice_video_failed
+    }
+
+    fun setTimelapseInterval(ms: Long) { timelapseMs = ms; prefs.timelapseMs = ms }
+
+    private fun startTimelapse() {
+        val f = java.io.File(context.cacheDir, "timelapse-${System.nanoTime()}.mp4")
+        timelapse.start(f, timelapseMs)
+        playSound(MediaActionSound.START_VIDEO_RECORDING)
+        recording = true; recordStart = SystemClock.elapsedRealtime()
+    }
+
+    fun stopTimelapse() {
+        playSound(MediaActionSound.STOP_VIDEO_RECORDING)
+        val saveTo = prefs.saveTo; val folder = prefs.folderUri
+        timelapse.stop { f ->
+            // On the encoder thread: move the finished file to where videos go.
+            val saved = f?.let { file ->
+                runCatching {
+                    val now = System.currentTimeMillis()
+                    val name = Media.name(video = true, now = now)
+                    val dest = Media.create(context, saveTo, folder, name, video = true) ?: Media.create(context, SaveTo.GALLERY, "", name, video = true)!!
+                    try { Media.copyInto(context, file, dest); Media.publish(context, dest) } catch (e: Exception) { Media.discard(context, dest); throw e }
+                    Saved(dest, video = true, time = now)
+                }.getOrNull().also { if (it == null) file.delete() }
+            }
+            ContextCompat.getMainExecutor(context).execute {
+                recording = false
+                if (saved != null) gotSaved(saved) else notice = R.string.notice_video_failed
+            }
+        }
     }
 
     fun stopVideo() { playSound(MediaActionSound.STOP_VIDEO_RECORDING); rig.stopVideo() }
