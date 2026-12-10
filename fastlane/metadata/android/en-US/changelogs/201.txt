@@ -1,0 +1,3 @@
+- Fixed: controls at the top and the Pro and Timelapse options were cut off on some phones
+- Fixed: Background settings now apply right away, with no app restart (light and zoom even change during a running capture)
+- New: choose how to open hidden Background mode: tap Photo or Video several times (default 5), hold, a Photo-Video-Photo pattern, or only from the widget and tiles
