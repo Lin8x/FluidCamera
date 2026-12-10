@@ -119,10 +119,11 @@ fun SettingsScreen(onBack: () -> Unit, onBackground: () -> Unit, onAbout: () -> 
             // Renaming and hiding Background mode sit behind the Background lock, when there is one.
             val bgOpen = Lock.isOpen(ctx, LockArea.BACKGROUND)
             var naming by remember { mutableStateOf(false) }
-            Row2(Icons.Filled.Edit, stringResource(R.string.set_bg_name), p.bgName.ifBlank { stringResource(R.string.bg_name_default) }, chevron = true) {
-                if (bgOpen) naming = true else onUnlock(LockArea.BACKGROUND)
-            }
-            if (naming) NameDialog(p.bgName.ifBlank { stringResource(R.string.bg_name_default) }, onDismiss = { naming = false }) {
+            // A plain row; the dialog opens only when the row is tapped.
+            Row2(Icons.Filled.Edit, stringResource(R.string.set_bg_name), p.bgName.ifBlank { stringResource(R.string.bg_name_default) }, chevron = true,
+                onClick = { if (bgOpen) naming = true else onUnlock(LockArea.BACKGROUND) })
+            if (naming) NameDialog(p.bgName, onDismiss = { naming = false }) {
+                // Empty (or the default name) goes back to "Background".
                 p.bgName = it.trim().let { n -> if (n == ctx.getString(R.string.bg_name_default)) "" else n }; naming = false; changed()
             }
             SwitchRow(Icons.Filled.VisibilityOff, stringResource(R.string.set_bg_hide), stringResource(R.string.set_bg_hide_sub), p.hideBg) {
@@ -329,8 +330,13 @@ private fun NameDialog(start: String, onDismiss: () -> Unit, onSave: (String) ->
     var v by remember { mutableStateOf(start) }
     androidx.compose.material3.AlertDialog(onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.set_bg_name)) },
-        text = { androidx.compose.material3.OutlinedTextField(v, { if (it.length <= 16) v = it }, singleLine = true,
-            supportingText = { Text("${v.length} / 16") }) },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = { onSave(v) }, enabled = v.isNotBlank()) { Text(stringResource(android.R.string.ok)) } },
+        text = {
+            androidx.compose.material3.OutlinedTextField(v, { if (it.length <= 16) v = it }, singleLine = true,
+                label = { Text(stringResource(R.string.set_bg_name_label)) },
+                placeholder = { Text(stringResource(R.string.bg_name_default)) },
+                supportingText = { Text(stringResource(R.string.set_bg_name_help, v.length)) },
+                modifier = Modifier.fillMaxWidth())
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { onSave(v) }) { Text(stringResource(R.string.save)) } },
         dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } })
 }

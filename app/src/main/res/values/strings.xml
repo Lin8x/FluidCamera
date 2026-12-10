@@ -317,4 +317,7 @@
     <string name="set_bg_hide">Hide Background mode</string>
     <string name="set_bg_hide_sub">Removes it from the mode rows and Settings. To get back in, hold the Photo or Video switch for a second. Android\'s recording notification and camera dot still always show.</string>
     <string name="bg_name_default">Background</string>
+    <string name="set_bg_name_label">Name</string>
+    <string name="set_bg_name_help">%d / 16. Leave empty for \"Background\"</string>
+    <string name="save">Save</string>
 </resources>
