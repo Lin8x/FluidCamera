@@ -547,7 +547,7 @@ private fun ModeStrip(c: CameraController) {
         verticalAlignment = Alignment.CenterVertically) {
         itemsIndexed(modes) { _, m ->
             val on = m == c.mode
-            val label = stringResource(when (m) { Mode.NIGHT -> R.string.mode_night; Mode.PORTRAIT -> R.string.mode_portrait; Mode.NORMAL -> R.string.mode_normal; Mode.BACKGROUND -> R.string.mode_background }).let { if (m == Mode.BACKGROUND) bgLabel ?: it else it }
+            val label = stringResource(when (m) { Mode.NIGHT -> R.string.mode_night; Mode.PORTRAIT -> R.string.mode_portrait; Mode.NORMAL -> R.string.mode_normal; Mode.BACKGROUND -> R.string.mode_background; Mode.PRO -> R.string.mode_pro; Mode.QR -> R.string.mode_qr; Mode.SLOWMO -> R.string.mode_slowmo; Mode.TIMELAPSE -> R.string.mode_timelapse }).let { if (m == Mode.BACKGROUND) bgLabel ?: it else it }
             Text(label, color = if (on) Brand.accentOnDark else Color.White.copy(alpha = if (c.recording) .35f else .85f),
                 fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp,
                 modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on && m == Mode.BACKGROUND) Color.White.copy(alpha = .12f) else Color.Transparent)
@@ -612,12 +612,28 @@ private fun Shutter(c: CameraController, bgRunning: Boolean, onClick: () -> Unit
         c.video -> if (c.recording) R.string.stop_recording else R.string.record
         else -> R.string.take_photo
     })
-    Box(Modifier.size(76.dp).scale(s).border(4.dp, Color.White, CircleShape).padding(7.dp)
-        .clickable(interactionSource = src, indication = null, onClick = onClick).semantics { contentDescription = label; role = Role.Button },
+    val view = LocalView.current
+    var held by remember { mutableStateOf(false) }
+    val s2 = if (held) .9f else s
+    Box(Modifier.size(76.dp).scale(s2).border(4.dp, Color.White, CircleShape).padding(7.dp)
+        .pointerInput(c.video, c.background, c.mode) {
+            // Tap: the shutter. Hold (photo, Normal or Pro): a burst until you let go.
+            awaitEachGesture {
+                awaitFirstDown(); held = true
+                val up = withTimeoutOrNull(350) { waitForUpOrCancellation() }
+                if (up != null) { held = false; onClick(); return@awaitEachGesture }
+                if (c.canBurst) { view.tick(strong = true); c.startBurst() }
+                waitForUpOrCancellation()
+                held = false
+                if (c.bursting) c.stopBurst() else if (!c.canBurst) onClick()
+            }
+        }
+        .semantics { contentDescription = label; role = Role.Button; onClick { onClick(); true } },
         contentAlignment = Alignment.Center) {
         Box(Modifier.size(inner).clip(RoundedCornerShape(corner)).background(color), contentAlignment = Alignment.Center) {
             if (c.background && !bgRunning) Icon(if (c.bgKind == BgKind.VIDEO) Icons.Filled.RadioButtonChecked else Icons.Filled.PhotoCamera, null, tint = Color.White, modifier = Modifier.size(24.dp))
             if (c.mode == Mode.NIGHT && !c.video) Icon(Icons.Filled.Bedtime, null, tint = Color.Black, modifier = Modifier.size(24.dp))
+            if (c.bursting || (c.burstCount > 0 && c.busyShots > 0)) Text("${c.burstCount}", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 20.sp)
         }
         if (c.busyShots > 0 && !videoish) androidx.compose.material3.CircularProgressIndicator(Modifier.size(76.dp), color = Brand.accentOnDark, strokeWidth = 2.dp)
     }

@@ -30,12 +30,14 @@ import kotlinx.coroutines.withContext
 enum class Category { PHOTO, VIDEO }
 
 /** Sub-modes in the small row above the Photo / Video switch. Night and Portrait appear only where the phone has them. */
-enum class Mode(val category: Category?) { NIGHT(Category.PHOTO), PORTRAIT(Category.PHOTO), NORMAL(null), BACKGROUND(null) }
+enum class Mode(val category: Category?) { NIGHT(Category.PHOTO), PORTRAIT(Category.PHOTO), PRO(Category.PHOTO), QR(Category.PHOTO), NORMAL(null), SLOWMO(Category.VIDEO), TIMELAPSE(Category.VIDEO), BACKGROUND(null) }
 
 /**
  * The camera screen's state and actions. Compose reads the state; CameraRig does the camera work.
  * Lives as long as MainActivity.
  */
+private const val MAX_BURST = 99
+
 class CameraController(private val context: Context, private val owner: LifecycleOwner) {
     private val prefs = Prefs.get(context)
     val rig = CameraRig(context)
@@ -294,6 +296,27 @@ class CameraController(private val context: Context, private val owner: Lifecycl
             }
         } else takePhoto()
     }
+
+    /** Burst: photos for as long as the shutter is held (Normal and Pro photo modes). */
+    var bursting by mutableStateOf(false); private set
+    var burstCount by mutableIntStateOf(0); private set
+    private var burstJob: Job? = null
+    val canBurst get() = !video && !background && bound && rig.canTakePhoto && (mode == Mode.NORMAL || mode == Mode.PRO) && countdown == 0
+
+    fun startBurst() {
+        if (!canBurst || bursting) return
+        bursting = true; burstCount = 0
+        burstJob = owner.lifecycleScope.launch {
+            // As fast as the camera keeps up, with at most a few photos waiting to be saved (no lag, no memory spikes).
+            while (bursting && burstCount < MAX_BURST) {
+                if (busyShots < 3) { takePhoto(); burstCount++ }
+                delay(90)
+            }
+            bursting = false
+        }
+    }
+
+    fun stopBurst() { bursting = false; burstJob = null }
 
     fun takePhoto() {
         if (!rig.canTakePhoto) return

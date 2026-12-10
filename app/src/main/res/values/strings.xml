@@ -34,6 +34,11 @@
     <string name="mode_portrait">Portrait</string>
     <string name="mode_normal">Normal</string>
     <string name="mode_background">Background</string>
+    <string name="mode_pro">Pro</string>
+    <string name="mode_qr">QR code</string>
+    <string name="mode_slowmo">Slow motion</string>
+    <string name="mode_timelapse">Timelapse</string>
+    <string name="mode_more">More</string>
     <string name="need_camera_title">FluidCamera needs the camera</string>
     <string name="need_camera_body">It\'s only used to take photos and videos on this phone. The microphone is asked for the first time you record video.</string>
     <string name="allow_camera">Allow camera</string>
