@@ -167,6 +167,21 @@ class BackgroundCaptureService : LifecycleService() {
             Light.OFF -> r.setFlash(ImageCapture.FLASH_MODE_OFF)
         }
         BgState.mutable.value = BgState.mutable.value?.copy(canSnap = r.canTakePhoto)
+        // Light and zoom changes apply to the running capture straight away; the rest apply to the next one.
+        jobs += lifecycleScope.launch {
+            prefs.changes.collect { key ->
+                if (!key.startsWith("bg.${d.kind.name}.")) return@collect
+                val n = prefs.bg(d.kind)
+                when (key.substringAfterLast('.')) {
+                    "zoom" -> r.setZoom(n.zoom)
+                    "light", "torchLevel" -> when (n.light) {
+                        Light.TORCH -> { r.setFlash(ImageCapture.FLASH_MODE_OFF); r.setTorch(true, n.torchLevel) }
+                        Light.FLASH -> { r.setTorch(false); r.setFlash(ImageCapture.FLASH_MODE_ON) }
+                        Light.OFF -> { r.setTorch(false); r.setFlash(ImageCapture.FLASH_MODE_OFF) }
+                    }
+                }
+            }
+        }
         if (d.kind == BgKind.VIDEO) startSegment(d)
         else {
             snap()

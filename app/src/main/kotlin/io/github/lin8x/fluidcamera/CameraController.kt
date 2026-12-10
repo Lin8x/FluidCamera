@@ -93,6 +93,7 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     /** The lens the preview is showing: in Background mode, the background default's. */
     val lensFront get() = if (background) prefs.bg(bgKind).front else front
     val modes: List<Mode> get() = buildList {
+        prefs.version // re-read when settings change (hide or rename Background mode)
         if (category == Category.PHOTO) { if (hasNight) add(Mode.NIGHT); if (hasPortrait) add(Mode.PORTRAIT) }
         if (category == Category.VIDEO && hasSlowMo) add(Mode.SLOWMO)
         add(Mode.NORMAL)
@@ -103,6 +104,30 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     }
     /** A hidden Background mode was revealed by the hold gesture (until FluidCamera leaves the screen). */
     var bgRevealed by mutableStateOf(false)
+
+    private val switchTaps = ArrayDeque<Pair<Category, Long>>()
+
+    /**
+     * A tap on the Photo or Video switch. Switches as usual; if Background mode is hidden, it also checks the
+     * chosen secret: N quick taps on one button, or Photo, Video, Photo, all within 2 seconds.
+     */
+    fun switchTapped(cat: Category) {
+        selectCategory(cat)
+        if (!prefs.hideBg || recording) return
+        val now = SystemClock.elapsedRealtime()
+        switchTaps.addLast(cat to now)
+        while (switchTaps.isNotEmpty() && now - switchTaps.first().second > 2000) switchTaps.removeFirst()
+        while (switchTaps.size > 7) switchTaps.removeFirst()
+        val hit = when (prefs.bgOpen) {
+            BgOpen.TAPS -> { val n = prefs.bgTaps; switchTaps.size >= n && switchTaps.takeLast(n).all { it.first == cat } }
+            BgOpen.PATTERN -> switchTaps.size >= 3 && switchTaps.takeLast(3).map { it.first } == listOf(Category.PHOTO, Category.VIDEO, Category.PHOTO)
+            else -> false
+        }
+        if (hit) { switchTaps.clear(); revealBackground() }
+    }
+
+    /** The hold gesture on the Photo/Video switch (when that's the chosen way). */
+    fun switchHeld() { if (prefs.hideBg && prefs.bgOpen == BgOpen.HOLD) revealBackground() }
 
     /** The hold gesture on the Photo/Video switch: opens a hidden Background mode (asking for its lock if set). */
     fun revealBackground() {
@@ -143,6 +168,22 @@ class CameraController(private val context: Context, private val owner: Lifecycl
         if (bursting) stopBurst()
         timerJob?.cancel(); countdown = 0
         torch = false
+    }
+
+    init {
+        // Background defaults changed anywhere (Background settings, widget, tiles): show them now, no restart needed.
+        owner.lifecycleScope.launch {
+            prefs.changes.collect { key ->
+                if (!key.startsWith("bg.")) return@collect
+                bgVersion++
+                if (!background || BgState.running || !bound) return@collect
+                if (!key.startsWith("bg.${bgKind.name}.")) return@collect
+                when (key.substringAfterLast('.')) {
+                    "camera", "dual", "quality" -> rebind()
+                    "zoom" -> { val d = prefs.bg(bgKind); rig.setZoom(d.zoom).let { zoom = it; extraCrop = rig.extraCrop } }
+                }
+            }
+        }
     }
 
     /** Looks up what this phone's camera can do, once. */

@@ -8,6 +8,8 @@ import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -75,17 +77,19 @@ fun ProPanel(c: CameraController) {
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+        // Scrolls sideways if it doesn't fit, so nothing is ever cut off on narrow phones.
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, androidx.compose.ui.Alignment.CenterHorizontally)) {
             if (caps.manualSensor) {
-                ProChip("ISO " + (m.iso?.toString() ?: auto), open == ProKnob.ISO) { open = if (open == ProKnob.ISO) null else ProKnob.ISO }
-                ProChip(m.shutterNs?.let { ns -> SHUTTERS.firstOrNull { it.second == ns }?.first } ?: stringResource(R.string.pro_shutter_auto), open == ProKnob.SHUTTER) {
+                ProChip(m.iso?.let { "ISO $it" } ?: "ISO", open == ProKnob.ISO) { open = if (open == ProKnob.ISO) null else ProKnob.ISO }
+                ProChip(m.shutterNs?.let { ns -> SHUTTERS.firstOrNull { it.second == ns }?.first } ?: stringResource(R.string.pro_shutter_short), open == ProKnob.SHUTTER) {
                     open = if (open == ProKnob.SHUTTER) null else ProKnob.SHUTTER
                 }
             }
-            if (caps.minFocus > 0f) ProChip(m.focus?.let { f -> FOCUS.firstOrNull { it.second == f }?.first } ?: stringResource(R.string.pro_focus_auto), open == ProKnob.FOCUS) {
+            if (caps.minFocus > 0f) ProChip(m.focus?.let { f -> FOCUS.firstOrNull { it.second == f }?.first } ?: stringResource(R.string.pro_focus_short), open == ProKnob.FOCUS) {
                 open = if (open == ProKnob.FOCUS) null else ProKnob.FOCUS
             }
-            ProChip(stringResource(R.string.pro_wb) + " " + stringResource(WB.first { it.second == m.awb }.first), open == ProKnob.WB) { open = if (open == ProKnob.WB) null else ProKnob.WB }
+            ProChip(if (m.awb == CaptureRequest.CONTROL_AWB_MODE_AUTO) stringResource(R.string.pro_wb) else stringResource(WB.first { it.second == m.awb }.first), open == ProKnob.WB) { open = if (open == ProKnob.WB) null else ProKnob.WB }
             if (caps.ev.upper > caps.ev.lower && m.iso == null && m.shutterNs == null) ProChip("EV " + evLabel(m.ev * caps.evStep), open == ProKnob.EV) {
                 open = if (open == ProKnob.EV) null else ProKnob.EV
             }
@@ -151,13 +155,13 @@ fun QrCard(c: CameraController) {
 @Composable
 fun TimelapsePanel(c: CameraController) {
     val view = LocalView.current
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.Center) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (ms in listOf(500L, 1000L, 2000L, 5000L)) {
-                val label = (if (ms < 1000) "0.5 s" else "${ms / 1000} s") + " · ${ms * io.github.lin8x.fluidcamera.Timelapse.FPS / 1000}×"
-                ProChip(label, c.timelapseMs == ms) { if (!c.recording) { view.tick(); c.setTimelapseInterval(ms) } }
+                ProChip(if (ms < 1000) "0.5 s" else "${ms / 1000} s", c.timelapseMs == ms) { if (!c.recording) { view.tick(); c.setTimelapseInterval(ms) } }
             }
         }
+        Text(stringResource(R.string.timelapse_speed, c.timelapseMs * io.github.lin8x.fluidcamera.Timelapse.FPS / 1000), color = Color.White.copy(alpha = .7f), fontSize = 12.sp)
     }
 }
 

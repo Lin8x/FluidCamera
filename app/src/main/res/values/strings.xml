@@ -66,7 +66,7 @@
     <string name="start_bg_photo">Start background photos</string>
     <string name="bg_title">Background</string>
     <string name="bg_captures">Background captures</string>
-    <string name="bg_running_edit">Changes apply the next time background capture starts.</string>
+    <string name="bg_running_edit">Light and zoom change right away. Other changes apply the next time background capture starts.</string>
     <string name="bg_sec_camera">Camera</string>
     <string name="bg_sec_timing">Timing</string>
     <string name="bg_sec_saving">Saving</string>
@@ -343,4 +343,14 @@
     <string name="qr_again">Scan again</string>
     <string name="notice_slowmo_failed">Slow motion didn\'t start on this camera, so this is normal video</string>
     <string name="slowmo_fps">%1$d fps · %2$d× slower</string>
+    <string name="pro_shutter_short">Shutter</string>
+    <string name="pro_focus_short">Focus</string>
+    <string name="timelapse_speed">Plays back %d× faster</string>
+    <string name="set_bg_hide_sub2">Removes it from the mode rows and Settings. Open it with the secret below. Android\'s recording notification and camera dot still always show.</string>
+    <string name="set_bg_open">How to open hidden Background mode</string>
+    <string name="set_bg_taps">Number of taps</string>
+    <string name="bg_open_taps">Tap Photo or Video %d times quickly</string>
+    <string name="bg_open_hold">Hold Photo or Video for a second</string>
+    <string name="bg_open_pattern">Tap Photo, Video, Photo</string>
+    <string name="bg_open_widget">Only from the widget or quick tiles</string>
 </resources>

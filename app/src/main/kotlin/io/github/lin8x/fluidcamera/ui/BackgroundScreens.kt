@@ -97,6 +97,8 @@ fun BackgroundSettingsScreen(initial: BgKind, onBack: () -> Unit, onCaptures: ()
     var d by remember(kind) { mutableStateOf(p.bg(kind)) }
     val running by BgState.status.collectAsState()
     fun save(n: BgDefaults) { p.setBg(n); d = n; Surfaces.refresh(ctx) }
+    // Changed from the widget, a tile or the camera screen while this is open: show it.
+    androidx.compose.runtime.LaunchedEffect(kind) { p.changes.collect { k -> if (k.startsWith("bg.${kind.name}.")) d = p.bg(kind) } }
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)

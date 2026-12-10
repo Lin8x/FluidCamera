@@ -3,6 +3,8 @@ package io.github.lin8x.fluidcamera
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /** Where new photos and videos go. */
 enum class SaveTo { PRIVATE, GALLERY, SD_CARD, FOLDER }
@@ -65,8 +67,28 @@ data class BgDefaults(
  * All settings, in one SharedPreferences file. Reads are cheap (the file is cached in memory after the
  * first read, which Application.onCreate starts off the main thread).
  */
+/** Ways to open a hidden Background mode. None of them shows anything until it works. */
+enum class BgOpen { TAPS, HOLD, PATTERN, WIDGET_ONLY }
+
 class Prefs(context: Context) {
     val sp: SharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private val app = context.applicationContext
+
+    /**
+     * Every change, as it happens, so screens, the running capture, the widget and the tiles all follow at once.
+     * [changes] gets the key; [version] is a Compose state that bumps on any change (read it to recompose).
+     */
+    private val _changes = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 64)
+    val changes: kotlinx.coroutines.flow.SharedFlow<String> = _changes
+    var version by androidx.compose.runtime.mutableIntStateOf(0); private set
+    // Held here: SharedPreferences only keeps a weak reference to its listeners.
+    private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == null) return@OnSharedPreferenceChangeListener
+        version++
+        _changes.tryEmit(key)
+        if (key.startsWith("bg.") || key == "hideBg" || key == "bgName" || key == "lockBgMode") Surfaces.refresh(app)
+    }
+    init { sp.registerOnSharedPreferenceChangeListener(listener) }
 
     private inline fun <reified E : Enum<E>> enumOf(key: String, def: E): E =
         sp.getString(key, null)?.let { s -> enumValues<E>().firstOrNull { it.name == s } } ?: def
@@ -125,6 +147,14 @@ class Prefs(context: Context) {
     var hideBg: Boolean
         get() = sp.getBoolean("hideBg", false)
         set(v) = sp.edit { putBoolean("hideBg", v) }
+    /** How a hidden Background mode opens from the camera screen. */
+    var bgOpen: BgOpen
+        get() = enumOf("bgOpen", BgOpen.TAPS)
+        set(v) = sp.edit { putString("bgOpen", v.name) }
+    /** For [BgOpen.TAPS]: how many quick taps (3 to 7). */
+    var bgTaps: Int
+        get() = sp.getInt("bgTaps", 5).coerceIn(3, 7)
+        set(v) = sp.edit { putInt("bgTaps", v.coerceIn(3, 7)) }
     /** True: every launch and return lands on Photo > Normal. False: the last used mode. */
     var openToPhoto: Boolean
         get() = sp.getBoolean("openToPhoto", true)

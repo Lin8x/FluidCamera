@@ -126,8 +126,22 @@ fun SettingsScreen(onBack: () -> Unit, onBackground: () -> Unit, onAbout: () -> 
                 // Empty (or the default name) goes back to "Background".
                 p.bgName = it.trim().let { n -> if (n == ctx.getString(R.string.bg_name_default)) "" else n }; naming = false; changed()
             }
-            SwitchRow(Icons.Filled.VisibilityOff, stringResource(R.string.set_bg_hide), stringResource(R.string.set_bg_hide_sub), p.hideBg) {
+            SwitchRow(Icons.Filled.VisibilityOff, stringResource(R.string.set_bg_hide), stringResource(R.string.set_bg_hide_sub2), p.hideBg) {
                 if (bgOpen) { p.hideBg = it; changed() } else onUnlock(LockArea.BACKGROUND)
+            }
+            if (p.hideBg) {
+                val ways = listOf(
+                    io.github.lin8x.fluidcamera.BgOpen.TAPS to stringResource(R.string.bg_open_taps, p.bgTaps),
+                    io.github.lin8x.fluidcamera.BgOpen.HOLD to stringResource(R.string.bg_open_hold),
+                    io.github.lin8x.fluidcamera.BgOpen.PATTERN to stringResource(R.string.bg_open_pattern),
+                    io.github.lin8x.fluidcamera.BgOpen.WIDGET_ONLY to stringResource(R.string.bg_open_widget))
+                // Behind the Background lock too: choosing the secret needs it unlocked.
+                ChoiceRow(Icons.Filled.Lock, stringResource(R.string.set_bg_open), ways, p.bgOpen) {
+                    if (bgOpen) { p.bgOpen = it; changed() } else onUnlock(LockArea.BACKGROUND)
+                }
+                if (p.bgOpen == io.github.lin8x.fluidcamera.BgOpen.TAPS) ChoiceRow(null, stringResource(R.string.set_bg_taps), (3..7).map { it to "$it" }, p.bgTaps) {
+                    if (bgOpen) { p.bgTaps = it; changed() } else onUnlock(LockArea.BACKGROUND)
+                }
             }
             val thumbs = listOf(ThumbMode.SHOW to stringResource(R.string.thumb_show), ThumbMode.BLUR to stringResource(R.string.thumb_blur), ThumbMode.HIDE to stringResource(R.string.thumb_hide))
             ChoiceRow(Icons.Filled.PhotoLibrary, stringResource(R.string.set_thumb_main), thumbs, p.thumbMain, sub = stringResource(R.string.set_thumb_main_sub)) { p.thumbMain = it; changed() }

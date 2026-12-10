@@ -41,6 +41,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
@@ -160,7 +163,8 @@ fun CameraScreen(
     val iconRot by animateFloatAsState(turn, spring(stiffness = 300f), label = "iconRot")
     var moreTop by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding()) {
+    // Safe drawing: below the status bar and clear of the camera cutout and rounded corners, above the navigation bar.
+    Column(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(WindowInsets.safeDrawing)) {
         // Top bar
         TopBar(c, iconRot, moreTop, onSettings = onSettings, onMore = { moreTop = !moreTop })
         AnimatedVisibility(moreTop && !c.background && !c.video) { MoreBar(c, iconRot) }
@@ -592,13 +596,12 @@ private fun CategorySwitch(c: CameraController) {
                         awaitEachGesture {
                             awaitFirstDown()
                             val up = withTimeoutOrNull(1000) { waitForUpOrCancellation() }
-                            if (up == null) {
-                                if (Prefs.get(view.context).hideBg) { view.tick(strong = true); c.revealBackground() }
-                                waitForUpOrCancellation()
-                            } else { view.tick(); c.selectCategory(cat) }
+                            // Same feedback for every tap, so nothing gives the secret away.
+                            if (up == null) { c.switchHeld(); waitForUpOrCancellation() }
+                            else { view.tick(); c.switchTapped(cat) }
                         }
                     }
-                        .padding(horizontal = 22.dp, vertical = 8.dp).semantics { selected = on; role = Role.Tab; onClick { c.selectCategory(cat); true } })
+                        .padding(horizontal = 22.dp, vertical = 8.dp).semantics { selected = on; role = Role.Tab; onClick { c.switchTapped(cat); true } })
             }
         }
     }
