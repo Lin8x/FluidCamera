@@ -1,0 +1,8 @@
+- Sharper photos: zero shutter lag, the shutter fires the moment you touch it, and HDR is now an option instead of always on
+- The preview shows exactly what's captured, nothing cut off: 4:3 photos under the top bar, full 9:16 video, controls over the black bands
+- Photo options: HDR on/off, photo size and RAW, next to timer and aspect ratio
+- The widest zoom now goes to the camera's true minimum (e.g. .56×)
+- On-device enhancement (Settings > Enhancement): auto levels, low light and detail, offline
+- The Background mini preview is always tiny now, with a simple on/off switch
+- Dual camera fixed (it asked for 4K on both cameras, which phones can't do) and now works in Photo too
+- Photo frames and stickers: 7 built-in, your own PNGs, blank templates, live in the viewfinder and saved into the photo
