@@ -64,6 +64,7 @@ import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FlashAuto
+import androidx.compose.material.icons.filled.FilterFrames
 import androidx.compose.material.icons.filled.HdrOff
 import androidx.compose.material.icons.filled.HdrOn
 import androidx.compose.material.icons.filled.FlashOff
@@ -171,12 +172,13 @@ fun CameraScreen(
     val iconRot by animateFloatAsState(turn, spring(stiffness = 300f), label = "iconRot")
     var moreTop by remember { mutableStateOf(false) }
 
+    if (c.showFrames) FramesSheet(c) { c.showFrames = false }
     // Apple-style framing: the preview is exactly what's captured (4:3 or 1:1 photos under the top bar, 16:9
     // photos and 9:16 video as large as fits), never cropped or stretched; the controls sit over the black bands.
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(WindowInsets.safeDrawing)) {
         val sw = maxWidth; val sh = maxHeight
         // Small phones, split screen and big text: fewer icons up top, tighter spacing below.
-        val narrow = sw < 340.dp
+        val narrow = sw < 360.dp
         val short = sh < 600.dp
         val r = if (c.video) 9f / 16f else c.ratio.w.toFloat() / c.ratio.h
         var fw = sw; var fh = sw / r
@@ -233,7 +235,7 @@ fun CameraScreen(
 }
 
 /**
- * The top bar. On narrow screens (under 340 dp: small phones, split screen) it keeps only Settings, flash and the
+ * The top bar. On narrow screens (under 360 dp: small phones, split screen) it keeps only Settings, flash and the
  * expand arrow, and everything else moves into the expand row, which scrolls sideways, so nothing is ever clipped.
  */
 @Composable
@@ -258,6 +260,9 @@ private fun hasMore(c: CameraController, narrow: Boolean) = !c.background && (!c
 @Composable
 private fun QuickToggles(c: CameraController, rot: Float) {
     val bgRunning = BgState.running
+    if (c.frameAllowed) {
+        TopIcon(Icons.Filled.FilterFrames, stringResource(R.string.frame_button, if (c.frame.isEmpty()) stringResource(R.string.frame_none) else ""), rot, on = c.frame.isNotEmpty()) { c.showFrames = true }
+    }
     if (!c.video && !c.background && c.mode == Mode.NORMAL && c.hasHdr) {
         TopIcon(if (c.hdr) Icons.Filled.HdrOn else Icons.Filled.HdrOff, stringResource(if (c.hdr) R.string.hdr_on else R.string.hdr_off), rot, on = c.hdr) { c.toggleHdr() }
     }
@@ -397,6 +402,8 @@ private fun Viewfinder(c: CameraController, bgRunning: Boolean, onBgSettings: ()
             Box(Modifier.offset { androidx.compose.ui.unit.IntOffset((p.x - 32.dp.toPx()).toInt(), (p.y - 32.dp.toPx()).toInt()) }
                 .size(64.dp).scale(s).border(1.5.dp, Color.White, CircleShape))
         }
+        // The photo frame, live, exactly as it will be drawn into the photo.
+        FrameOverlay(c)
         if (c.extraCrop > 1.01f && !c.background) MiniMap(c)
         // Dual photo: the second camera's live view, where it will sit in the photo (top right, rounded).
         if (c.dual && !c.video && !c.background && c.mode == Mode.NORMAL) {
@@ -420,6 +427,7 @@ private fun Viewfinder(c: CameraController, bgRunning: Boolean, onBgSettings: ()
             Pill(stringResource(notice), Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
         }
         if (c.recording) RecBadge(c.recordStart, Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
+        if (!c.dual) FrameChip(c, Modifier.align(Alignment.TopEnd).padding(8.dp))
         if (c.countdown > 0) Text(c.countdown.toString(), color = Color.White, fontSize = 96.sp, fontWeight = FontWeight.Light, modifier = Modifier.align(Alignment.Center))
         if (c.torch && c.info.torchLevels > 1 && !c.background) TorchSlider(c, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
         if (c.background && !bgRunning) BackgroundPills(c, onBgSettings, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp))

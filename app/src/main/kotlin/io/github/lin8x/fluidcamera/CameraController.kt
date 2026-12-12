@@ -83,6 +83,10 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     var hdr by mutableStateOf(prefs.hdr)
     var hasHdr by mutableStateOf(false)
     var smallPhotos by mutableStateOf(prefs.smallPhotos)
+    /** The photo frame ("" = none). Shown live and drawn into the saved photo. */
+    var frame by mutableStateOf(prefs.frameId.let { if (FrameArt.isBuiltIn(it) || (FrameArt.isMine(it) && FrameArt.fileOf(context, it).exists())) it else "" })
+    /** Frames work in the photo modes; not in video, Background or the QR scanner. */
+    val frameAllowed get() = !video && !background && mode in setOf(Mode.NORMAL, Mode.NIGHT, Mode.PORTRAIT, Mode.PRO)
     val qr = QrScanner()
     val timelapse = Timelapse()
     var timelapseMs by mutableStateOf(prefs.timelapseMs)
@@ -332,6 +336,9 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     }
 
     fun updateManual(m: Manual) { manual = m; rig.applyManual(m) }
+    fun pickFrame(id: String) { frame = id; prefs.frameId = id }
+    /** The Frames sheet is open. */
+    var showFrames by mutableStateOf(false)
     fun toggleSize() { smallPhotos = !smallPhotos; prefs.smallPhotos = smallPhotos; rebind() }
     fun toggleHdr() { hdr = !hdr; prefs.hdr = hdr; rebind() }
     fun toggleRaw() { raw = !raw; prefs.proRaw = raw; rebind() }
@@ -413,7 +420,8 @@ class CameraController(private val context: Context, private val owner: Lifecycl
         // On-device enhancement: normal photos only (Pro, Night, Portrait and HDR keep the camera's own result; bursts stay fast).
         val enh = if (prefs.enhance && !bursting && !background && mode == Mode.NORMAL && !hdr && !rig.rawOn)
             Enhance.Options(levels = prefs.enhanceLevels, lowLight = prefs.enhanceLowLight, sharpen = prefs.enhanceSharpen) else null
-        rig.takePhoto(prefs.saveTo, prefs.folderUri, prefs.stripDevice, enh, prefs.enhanceKeepOriginal) { saved ->
+        rig.takePhoto(prefs.saveTo, prefs.folderUri, prefs.stripDevice, enh, prefs.enhanceKeepOriginal,
+            frame.takeIf { it.isNotEmpty() && frameAllowed }, prefs.frameKeepPlain) { saved ->
             busyShots--
             if (saved == null) notice = R.string.notice_photo_failed else gotSaved(saved)
         }

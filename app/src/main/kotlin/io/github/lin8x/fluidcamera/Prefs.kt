@@ -183,6 +183,13 @@ class Prefs(context: Context) {
     var enhanceKeepOriginal: Boolean
         get() = sp.getBoolean("enhanceKeepOriginal", false)
         set(v) = sp.edit { putBoolean("enhanceKeepOriginal", v) }
+    /** The photo frame in use ("" = none), and whether a copy without it is kept too. */
+    var frameId: String
+        get() = sp.getString("frameId", "") ?: ""
+        set(v) = sp.edit { putString("frameId", v) }
+    var frameKeepPlain: Boolean
+        get() = sp.getBoolean("frameKeepPlain", true)
+        set(v) = sp.edit { putBoolean("frameKeepPlain", v) }
     var hdr: Boolean
         get() = sp.getBoolean("hdr", false)
         set(v) = sp.edit { putBoolean("hdr", v) }

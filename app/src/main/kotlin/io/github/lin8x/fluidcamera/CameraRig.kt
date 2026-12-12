@@ -373,7 +373,8 @@ class CameraRig(private val context: Context) {
         .setResolutionStrategy(ResolutionStrategy(max, ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build()
 
     /** Both photos from a dual-photo press, joined into one (the second camera as a rounded inset, top right). */
-    private fun takeDualPhoto(ic1: ImageCapture, ic2: ImageCapture, tmp: File, saveTo: SaveTo, folderUri: String, stripDevice: Boolean, done: (Saved?) -> Unit) {
+    private fun takeDualPhoto(ic1: ImageCapture, ic2: ImageCapture, tmp: File, saveTo: SaveTo, folderUri: String, stripDevice: Boolean,
+                              frame: String?, keepPlain: Boolean, done: (Saved?) -> Unit) {
         val tmp2 = File(tmp.parentFile, tmp.nameWithoutExtension + "-2.jpg")
         val left = java.util.concurrent.atomic.AtomicInteger(2)
         val failed = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -386,6 +387,7 @@ class CameraRig(private val context: Context) {
                 Media.finishPhoto(tmp, stripDevice, 1f, lowRam)
                 val now = System.currentTimeMillis()
                 val name = Media.name(video = false, now = now)
+                if (frame != null) applyFrame(tmp, name, frame, keepPlain, saveTo, folderUri)
                 val dest = Media.create(app, saveTo, folderUri, name, video = false) ?: Media.create(app, SaveTo.GALLERY, "", name, video = false)!!
                 try { Media.copyInto(app, tmp, dest); Media.publish(app, dest) } catch (e: Exception) { Media.discard(app, dest); throw e }
                 Saved(dest, video = false, time = now)
@@ -549,12 +551,13 @@ class CameraRig(private val context: Context) {
      * Takes a photo, cleans it (location, device details, zoom crop) and saves it to [saveTo].
      * [done] runs on the main thread with the result, or null if it failed.
      */
-    fun takePhoto(saveTo: SaveTo, folderUri: String, stripDevice: Boolean, enhance: Enhance.Options? = null, keepOriginal: Boolean = false, done: (Saved?) -> Unit) {
+    fun takePhoto(saveTo: SaveTo, folderUri: String, stripDevice: Boolean, enhance: Enhance.Options? = null, keepOriginal: Boolean = false,
+                  frame: String? = null, keepPlain: Boolean = true, done: (Saved?) -> Unit) {
         val ic = imageCapture ?: return done(null)
         val crop = extraCrop
         val tmp = File(cache ?: app.cacheDir, "capture-${System.nanoTime()}.jpg")
         if (rawOn) { takeRawPair(ic, tmp, saveTo, folderUri, stripDevice, crop, done); return }
-        imageCapture2?.let { ic2 -> takeDualPhoto(ic, ic2, tmp, saveTo, folderUri, stripDevice, done); return }
+        imageCapture2?.let { ic2 -> takeDualPhoto(ic, ic2, tmp, saveTo, folderUri, stripDevice, frame, keepPlain, done); return }
         ic.takePicture(ImageCapture.OutputFileOptions.Builder(tmp).build(), io, object : ImageCapture.OnImageSavedCallback {
             override fun onImageSaved(output: ImageCapture.OutputFileResults) {
                 val saved = runCatching {
@@ -572,6 +575,7 @@ class CameraRig(private val context: Context) {
                         }
                         Enhance.apply(tmp, enhance, lowRam)
                     }
+                    if (frame != null) applyFrame(tmp, name, frame, keepPlain, saveTo, folderUri)
                     val dest = Media.create(app, saveTo, folderUri, name, video = false)
                         ?: Media.create(app, SaveTo.GALLERY, "", name, video = false)!!
                     try { Media.copyInto(app, tmp, dest); Media.publish(app, dest) } catch (e: Exception) { Media.discard(app, dest); throw e }
@@ -583,6 +587,18 @@ class CameraRig(private val context: Context) {
                 Log.w(TAG, "Photo failed", e); tmp.delete(); main.execute { done(null) }
             }
         })
+    }
+
+    /** Draws the photo frame into [tmp]; first saves the photo without it as "<name>_noframe.jpg" if [keepPlain]. */
+    private fun applyFrame(tmp: File, name: String, frame: String, keepPlain: Boolean, saveTo: SaveTo, folderUri: String) {
+        if (keepPlain) runCatching {
+            val plain = File(tmp.parentFile, tmp.nameWithoutExtension + "-plain.jpg")
+            tmp.copyTo(plain, overwrite = true)
+            val pName = name.replace(".jpg", "_noframe.jpg")
+            val d = Media.create(app, saveTo, folderUri, pName, video = false) ?: Media.create(app, SaveTo.GALLERY, "", pName, video = false)!!
+            try { Media.copyInto(app, plain, d); Media.publish(app, d) } catch (e: Exception) { Media.discard(app, d); plain.delete() }
+        }
+        runCatching { FrameArt.burn(app, tmp, frame) }.onFailure { Log.w(TAG, "Couldn't add the frame", it) }
     }
 
     /** RAW + JPEG: the DNG is saved as it is (beside the JPEG, same name); the JPEG gets the usual clean-up. */
