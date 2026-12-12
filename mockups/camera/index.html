@@ -62,7 +62,7 @@
   </div>
 
   <aside class="guide">
-    <p class="tag">Mockup v1 · draft for review · Android only</p>
+    <p class="tag">Mockup v9 · frames draft for review · Android only</p>
     <h1>FluidCamera</h1>
     <p class="lede">A private, open source camera for Android. No accounts, no network except update checks, location stripped by default, and editing handed to the editor app you already use.</p>
 
@@ -84,11 +84,13 @@
 
     <h2>Decisions to look at</h2>
     <ol class="dec">
+      <li><b>New: photo frames and stickers.</b> The frame button in the top bar opens Frames. Pick a built-in one (Instant, Film strip, Postcard, Party, Hearts, Ticket, Magazine) and it shows live in the viewfinder and is saved into the photo exactly as you saw it. Add your own from a PNG with a see-through middle, download a blank template (4:3, 16:9, 1:1 or 9:16) to design one, or save a built-in frame as an image to start from. A copy without the frame is kept too, unless you turn that off. Frames work in Photo, Night, Portrait, Pro and the video modes, not in scanning tools or Background.</li>
+      <li><b>New: dual camera in Photo, Video and Background</b>, including dual photos (the second camera as a rounded window, one saved photo). Slow motion, Timelapse, Pro, Night, Portrait and the scanning tools take over one camera completely, so Android can't run a second one with them.</li>
       <li><b>Photo and Video are two separate switches</b> above the shutter, with each one's own modes in a smaller row just above. Photo has Night, Portrait, Normal, Panorama, Pro, Background and More. Video has Slow motion, Normal, Timelapse, Background and More. Background follows the switch, so Photo › Background is background photo and Video › Background is background video.</li>
       <li><b>Motion photo</b> is a toggle on Photo (top bar), saved in the standard motion photo format. GIF and boomerang live in More, and any motion photo, burst or video can be turned into a GIF from review.</li>
       <li><b>Background mode is quieter now:</b> the live preview stays visible, with a Video or Photo switch on top and three setting pills underneath. Everything else is in Background settings, which has Video and Photo tabs, grouped settings, schedules and auto-start. Ideas taken from other background camera apps: schedules, stopping after a set time or when storage is low, auto-start with a Bluetooth device or the charger, start and stop vibration, and an optional preview.</li>
       <li><b>Where background captures go:</b> by default, FluidCamera's private storage, which the gallery and other apps can't see. Background captures lists them, with Move to gallery, Move to vault and Move all. Save to can be changed per kind (gallery, SD card, vault or any folder).</li>
-      <li><b>Floating preview:</b> while background capture runs, a tiny live preview floats over other apps (Tiny or Small, or Off). Drag it anywhere, tap it to open, or close it. Android asks for the "display over other apps" permission the first time.</li>
+      <li><b>Floating preview:</b> while background capture runs, a tiny live preview floats over other apps (one size, on or off). Drag it anywhere, tap it to open, or close it. Android asks for the "display over other apps" permission the first time.</li>
       <li><b>Photos while filming:</b> in every video mode a small white button beside the shutter takes a photo, before or during recording, without stopping the video. Volume up does the same while recording, including during Background video, and the widget shows a Take photo button while Background video runs.</li>
       <li><b>Torch and Dual camera are general options in the top bar</b> of every mode that supports them, including Video and Background. Torch is separate from flash and has a brightness slider. Dual camera cycles through picture-in-picture, side by side and (in Background) two separate files. Background keeps both as part of its saved defaults.</li>
       <li><b>Background capture</b> is its own mode in the strip, with two kinds: Background video and Background photo. Each has saved defaults (camera, quality, microphone or photo timing, light, where to save, loop recording, low-battery stop) that you set once in the mode, in Settings or from the widget. It also starts from quick settings tiles, a long-press of volume down or a Bluetooth button. Android's notification and green camera dot always show.</li>

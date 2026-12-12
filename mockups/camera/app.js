@@ -20,10 +20,27 @@ const MORE=[
  ['Capture',[['burst','burst_mode','Burst','30 frames a second'],['gif','gif_box','GIF and boomerang','2 s loop'],['slowmo','slow_motion_video','Slow motion','Up to 240 fps'],['timelapse','timelapse','Timelapse','1 frame a second'],['hyperlapse','directions_walk','Hyperlapse','Stabilised walk'],['macro','local_florist','Macro','Closest lens'],['astro','nights_stay','Astro','Tripod, up to 4 min'],['longexp','shutter_speed','Long exposure','Silky water'],['sphere','panorama_photosphere','Photo sphere','360° photo']]],
  ['Tools',[['doc','document_scanner','Document scan','Saves PDF'],['qr','qr_code_scanner','QR and barcodes','Offline'],['ocr','text_fields','Copy text','Offline OCR'],['webcam','videocam','Webcam','Over USB'],['motion','motion_sensor_active','Motion trigger','Records on movement'],['monitor','lan','LAN monitor','Wi-Fi only']]]];
 const MORE_FLAT=Object.fromEntries(MORE.flatMap(g=>g[1]).map(m=>[m[0],m]));
+const FRAMES=[['polaroid','Instant','Date underneath'],['film','Film strip','Sprocket edges'],['postcard','Postcard','Greetings from'],['party','Party','Confetti stickers'],['heart','Hearts','Corner stickers'],['ticket','Ticket','Admit one'],['cover','Magazine','Cover lines']];
+const NOFRAME=new Set(['pano','sphere','doc','qr','ocr','webcam','monitor','motion','bgmode']);
+const frameName=id=>(FRAMES.find(f=>f[0]===id)||S.myFrames.find(f=>f[0]===id)||[0,''])[1];
+function frameHTML(id){
+  if(!id) return '';
+  const st=(n,x,y,r,c,s)=>`<span class="stk" style="left:${x}%;top:${y}%;transform:rotate(${r}deg);color:${c};font-size:${s}cqw">${ic(n)}</span>`;
+  const fx={
+   polaroid:`<b class="cap">Dec 12 · the lake</b>`,
+   film:`<i class="sp l"></i><i class="sp r"></i><b class="fn">FLUID 400</b>`,
+   postcard:`<b class="g1">Greetings from</b><b class="g2">THE LAKE</b><span class="stamp">${ic('landscape')}</span>`,
+   party:`${st('celebration',4,4,-14,'#ffb02e',13)}${st('star',80,6,12,'#ff5fa2',9)}${st('star',70,16,-8,'#5fd4d0',6)}${st('cake',76,78,8,'#fff',14)}${st('auto_awesome',8,80,0,'#ffe066',10)}<i class="conf"></i>`,
+   heart:`${st('favorite',3,3,-18,'#ff5f8f',12)}${st('favorite',84,4,16,'#ff8fb1',8)}${st('favorite',82,82,-10,'#ff5f8f',12)}${st('auto_awesome',6,84,0,'#fff',8)}`,
+   ticket:`<b class="adm">ADMIT ONE · Nº 0412</b>`,
+   cover:`<b class="mt">FLUID</b><b class="cl">Lakeside<br>escape<small>12 places to see this winter</small></b><i class="bc"></i>`};
+  if(fx[id]) return `<div class="frm f-${id}" aria-hidden="true">${fx[id]}</div>`;
+  return `<div class="frm f-mine" aria-hidden="true">${st('pets',4,5,-10,'#fff',11)}<b class="cap">Our trip</b></div>`;
+}
 const VIDEO=new Set(['video','slowmo','timelapse','hyperlapse']);
 const NAME=id=>(MODES.find(m=>m[0]===id)||[0,MORE_FLAT[id]?.[2]])[1];
 
-const PRESET_OPTS={lens:['Rear','Front','No camera (audio only)'],plens:['Rear','Front'],res:['720p 30','1080p 30','1080p 60','4K 30'],audio:['Microphone on','Microphone off'],store:['Private (only FluidCamera)','Phone gallery','SD card','Encrypted vault','Pick a folder…'],mini:['Off','Tiny','Small'],dual:['Off','Picture-in-picture','Side by side','Two separate files'],vlight:['Off','Torch'],limit:['No limit','15 min','1 h','3 h'],space:['Never','When 1 GB is left','When 5 GB is left'],sound:['Silent','Vibrate on start and stop','Sound on start and stop'],loop:['Off','30 min','2 h','8 h'],split:['Every 5 min','Every 15 min','Every 1 h'],interval:['Each volume-up press','Every 5 s','Every 10 s','Every 30 s','Every 1 min'],photoq:['12 MP JPEG','50 MP JPEG','RAW + JPEG'],light:['Off','Flash','Torch'],batt:['Never','At 15%','At 25%']};
+const PRESET_OPTS={lens:['Rear','Front','No camera (audio only)'],plens:['Rear','Front'],res:['720p 30','1080p 30','1080p 60','4K 30'],audio:['Microphone on','Microphone off'],store:['Private (only FluidCamera)','Phone gallery','SD card','Encrypted vault','Pick a folder…'],mini:['Off','On'],dual:['Off','Picture-in-picture','Side by side','Two separate files'],vlight:['Off','Torch'],limit:['No limit','15 min','1 h','3 h'],space:['Never','When 1 GB is left','When 5 GB is left'],sound:['Silent','Vibrate on start and stop','Sound on start and stop'],loop:['Off','30 min','2 h','8 h'],split:['Every 5 min','Every 15 min','Every 1 h'],interval:['Each volume-up press','Every 5 s','Every 10 s','Every 30 s','Every 1 min'],photoq:['12 MP JPEG','50 MP JPEG','RAW + JPEG'],light:['Off','Flash','Torch'],batt:['Never','At 15%','At 25%']};
 const GROUPS={video:[['Camera',['lens','dual','res','audio','vlight']],['Saving',['store','loop','split']],['While running',['mini','sound']],['Stopping',['limit','batt','space']]],photo:[['Camera',['plens','dual','photoq','light']],['Timing',['interval','limit']],['Saving',['store']],['While running',['mini','sound']],['Stopping',['batt','space']]]};
 const FIELDS={video:['lens','res','audio','store','mini','loop','split','batt'],photo:['plens','interval','photoq','light','store','mini','batt']};
 const QUICK={video:['lens','res','audio','store'],photo:['plens','mini','light','store']};
@@ -33,7 +50,7 @@ const presets=[
  {id:'video',kind:'video',name:'Background video',short:'Video',icon:'videocam',lens:0,res:1,audio:0,store:0,z:1,dual:0,vlight:0,loop:0,split:1,batt:1,mini:1,limit:0,space:1,sound:1},
  {id:'photo',kind:'photo',name:'Background photo',short:'Photo',icon:'photo_camera',plens:0,z:1,dual:0,interval:2,photoq:0,light:0,store:0,batt:1,mini:1,limit:0,space:1,sound:1}];
 const pst=id=>presets.find(p=>p.id===id);
-const NODUAL=new Set(['pano','sphere','doc','qr','ocr','slowmo','astro','longexp','macro','webcam','pro','monitor']);
+const NODUAL=new Set(['doc','qr','ocr','slowmo','timelapse','pro','night','portrait']);
 const DUALN=['Off','Picture-in-picture','Side by side','Two separate files'];
 const torchOn=()=>{if(S.mode==='bgmode'&&S.screen==='cam'){const p=pst(S.bg)||pst(S.bgSel);return p.kind==='video'?!!p.vlight:p.light===2;}return S.torchOn;};
 const dualOf=()=>{if(S.mode==='bgmode'){const p=pst(S.bg)||pst(S.bgSel);return p.dual;}return S.dual;};
@@ -99,11 +116,11 @@ const SET=[
   {k:'speak',i:'record_voice_over',t:'Read mode names with TalkBack'}]],
  ['Language',[{k:'lang',i:'translate',t:'Language',d:'English. More languages are welcome.',info:1}]],
  ['About',[{go:'about',i:'info',t:'About and updates',d:'Version 0.1.0 · up to date'}]]];
-const S={cat:'photo',lastBy:{photo:'photo',video:'video'},extraBy:{photo:null,video:null},dual:0,torchOn:false,bgTab:'video',sched:[{when:'Weekdays 7:30 AM',end:'8:15 AM',kind:'Background video',on:0}],bgLib:[{kind:'video',t:'Today 8:02 AM',len:'24:10',size:'312 MB',look:''},{kind:'photo',t:'Today 8:05 AM',look:'warm'},{kind:'photo',t:'Today 8:05 AM',look:'cool'},{kind:'video',t:'Yesterday 6:40 PM',len:'1:02:18',size:'780 MB',look:'nightcap'}],libSel:null,mini:{x:null,y:null},screen:'cam',stack:['home'],mode:'photo',extra:null,flash:'off',torch:60,timer:0,ratio:'r43',motion:true,zoom:1,front:false,vidRes:0,mic:true,raw:false,peak:false,
+const S={frame:null,myFrames:[],cat:'photo',lastBy:{photo:'photo',video:'video'},extraBy:{photo:null,video:null},dual:0,torchOn:false,bgTab:'video',sched:[{when:'Weekdays 7:30 AM',end:'8:15 AM',kind:'Background video',on:0}],bgLib:[{kind:'video',t:'Today 8:02 AM',len:'24:10',size:'312 MB',look:''},{kind:'photo',t:'Today 8:05 AM',look:'warm'},{kind:'photo',t:'Today 8:05 AM',look:'cool'},{kind:'video',t:'Yesterday 6:40 PM',len:'1:02:18',size:'780 MB',look:'nightcap'}],libSel:null,mini:{x:null,y:null},screen:'cam',stack:['home'],mode:'photo',extra:null,flash:'off',torch:60,timer:0,ratio:'r43',motion:true,zoom:1,front:false,vidRes:0,mic:true,raw:false,peak:false,
  pro:{ISO:'Auto',S:'Auto',WB:'Auto',F:'Auto',EV:'0'},proSel:null,rec:false,recT:0,busy:null,focus:null,caps:[],rev:0,sheet:null,state:'normal',
  bg:null,bgT:0,bgSel:'video',bgShots:0,off:false,armed:false,mon:false,editAlways:false,lastDel:null,
  v:{locked:true,kind:'pin',entry:'',tries:0,wait:0,decoy:false,err:''},upd:'idle',
- set:{autoBt:0,autoCharge:0,profile:0,loc:0,stripDev:1,ai:1,hdr:1,nightStack:1,denoise:2,superres:1,scene:0,blur:0,keepOrig:1,editor:0,save:0,fmt:0,codec:0,log:0,pre:0,sound:0,stamp:0,mark:0,volUp:0,volDn:1,volLong:0,headset:1,swipe:1,batt:1,unlock:0,bio:1,decoy:1,erase:0,lockOff:1,grid:0,level:0,large:0,haptics:1,speak:1,auto:0,when:0,chan:0}};
+ set:{frameOrig:1,autoBt:0,autoCharge:0,profile:0,loc:0,stripDev:1,ai:1,hdr:1,nightStack:1,denoise:2,superres:1,scene:0,blur:0,keepOrig:1,editor:0,save:0,fmt:0,codec:0,log:0,pre:0,sound:0,stamp:0,mark:0,volUp:0,volDn:1,volLong:0,headset:1,swipe:1,batt:1,unlock:0,bio:1,decoy:1,erase:0,lockOff:1,grid:0,level:0,large:0,haptics:1,speak:1,auto:0,when:0,chan:0}};
 const RES=['4K 30','4K 60','1080p 30','1080p 60'];
 const EDITORS=['Lumen Edit','Tint Studio','Gallery (system)'];
 const vaultItems=[['video','Background video','2:14:08',''],['video','Background video','1:58:40','cool'],['photo','Receipt','','warm'],['video','Background video','12:31','mono'],['audio','Audio note','4:02',''],['photo','Passport scan','','doc'],['photo','Lake','','nightcap'],['photo','Lake','','warm']];
@@ -132,6 +149,7 @@ function camHTML(){
   if(!vid&&m!=='bgmode') top+=`<button class="ib ${S.flash!=='off'?'on':''}" data-a="flash" aria-label="Flash: ${S.flash}">${ic(flashI)}</button>`;
   if(!(bgp&&bgp.kind==='video'&&bgp.lens===2)) top+=`<button class="ib ${tOn?'on':''}" data-a="torchtog" aria-label="Torch ${tOn?'on':'off'}">${ic(tOn?'flashlight_on':'flashlight_off',tOn?'f':'')}</button>`;
   if(dOK) top+=`<button class="ib ${dl?'on':''}" data-a="dualtog" aria-label="Dual camera: ${DUALN[dl]}">${ic(dl===2?'splitscreen_left':'picture_in_picture',dl?'f':'')}${dl?`<span class="lbl">${dl===1?'PiP':dl===2?'Split':'2 files'}</span>`:''}</button>`;
+  if(!NOFRAME.has(m)) top+=`<button class="ib ${S.frame?'on':''}" data-a="frames" aria-label="Frames: ${S.frame?esc(frameName(S.frame)):'none'}">${ic('filter_frames',S.frame?'f':'')}</button>`;
   let more='';
   if(!vid&&m!=='bgmode') more+=`<button class="ib ${S.timer?'on':''}" data-a="timer" aria-label="Timer ${S.timer||'off'}">${ic(S.timer?'timer_'+S.timer:'timer_off')}</button>`;
   more+=`<button class="ib" data-a="ratio" aria-label="Aspect ratio">${ic('aspect_ratio')}<span class="lbl">${{r43:'4:3',r169:'16:9',r11:'1:1',rfull:'Full'}[S.ratio]}</span></button>`;
@@ -180,7 +198,7 @@ function camHTML(){
   const sh=vid?(S.rec?'vid rec':'vid'):m==='bgmode'?(S.bg?'vid rec':'vid'):'';
   const shIcon={bgmode:S.bg?'':'radio_button_checked',night:'bedtime',astro:'nights_stay',gif:'gif',burst:'burst_mode',pano:'panorama',sphere:'panorama_photosphere',doc:'document_scanner'}[m];
   return `<div class="cam">${sbar()}<div class="top">${top}<button class="ib ${S.topMore?'on':''}" data-a="topmore" aria-label="More options" aria-expanded="${!!S.topMore}">${ic(S.topMore?'expand_less':'expand_more')}</button></div>${S.topMore?`<div class="top tm2">${more}</div>`:''}
-   <div class="vf" id="vf"><div class="pv ${S.ratio}" id="pv" style="--z:${(S.zoom/0.5).toFixed(3)}">${scene(looks(m))}${o}</div></div>
+   <div class="vf" id="vf"><div class="pv ${S.ratio}" id="pv" style="--z:${(S.zoom/0.5).toFixed(3)}">${scene(looks(m))}${NOFRAME.has(m)?'':frameHTML(S.frame)}${o}</div></div>
    ${proRow}<div class="zoom" id="zrow">${zooms.map(z=>{const on=z===near;return `<button class="${on?'on':''}" data-a="zoom" data-v="${z}" aria-label="Zoom ${fz(z)}">${on?fz(S.zoom):fz(z).replace('×','')}</button>`;}).join('')}<div class="dial" id="dial" aria-hidden="true"><b id="dialv">${fz(S.zoom)}</b><div class="ruler" id="ruler" style="--t:${z2t(S.zoom,zr)}"></div></div></div>
    <div class="modes sub" id="modes">${strip}</div>
    <div class="cats" role="tablist" aria-label="Photo or video">${['photo','video'].map(c=>`<button role="tab" aria-selected="${S.cat===c}" class="${S.cat===c?'on':''}" data-a="cat" data-v="${c}">${c==='photo'?'Photo':'Video'}</button>`).join('')}</div>
@@ -190,6 +208,16 @@ function camHTML(){
    <div class="flash" id="fl"></div></div>`;
 }
 
+function framesSheet(){
+  const tile=([id,n,dsc],mine)=>`<div class="ftw"><button class="ftile ${S.frame===id?'on':''}" data-a="framepick" data-v="${id||''}" aria-pressed="${S.frame===id}"><div class="fprev">${id?scene(''):`<span class="none">${ic('block')}</span>`}${frameHTML(id)}</div><span>${esc(n)}</span>${dsc?`<small>${esc(dsc)}</small>`:''}</button>${mine?`<button class="fdel" data-a="framedel" data-v="${id}" aria-label="Delete ${esc(n)}">${ic('close','s')}</button>`:''}</div>`;
+  return `<div class="scrim" data-a="close"></div><div class="sheet"><div class="grab"></div><h3>Frames</h3><p class="sub">You see the frame in the viewfinder, and it's saved into the photo exactly as shown.</p>
+  <div class="fg">${tile([null,'None',''])}${FRAMES.map(f=>tile(f)).join('')}</div>
+  <h4>Your frames</h4><div class="fg">${S.myFrames.map(f=>tile(f,1)).join('')}<button class="ftile add" data-a="frameadd"><div class="fprev">${ic('add_photo_alternate')}</div><span>Add your own</span><small>PNG, see-through middle</small></button></div>
+  <h4>Make your own</h4><p class="sub" style="margin-top:0">Download a blank, see-through template with the safe area marked, draw on it in any app, then add it above.</p>
+  <div class="frow">${['4:3','16:9','1:1','9:16'].map(r=>`<button class="pill" data-a="frametpl" data-v="${r}">${ic('download','s')}${r}</button>`).join('')}</div>
+  ${S.frame&&FRAMES.some(f=>f[0]===S.frame)?`<button class="it" data-a="framecopy">${ic('content_copy')}<span class="t">Save "${esc(frameName(S.frame))}" as an image<small>Start your own from a built-in frame</small></span></button>`:''}
+  <button class="it" data-a="tog" data-v="frameOrig" role="switch" aria-checked="${!!S.set.frameOrig}">${ic('photo_library')}<span class="t">Also keep the photo without the frame</span><i class="sw ${S.set.frameOrig?'on':''}"></i></button></div>`;
+}
 function moreSheet(){
   return `<div class="scrim" data-a="close"></div><div class="sheet"><div class="grab"></div><h3>More ${S.cat} modes</h3><p class="sub">Pick one to add it to the ${S.cat} row.</p>
   ${MORE.map(([g,items])=>[g,items.filter(x=>(S.cat==='video')===VMORE.has(x[0])&&x[0]!=='slowmo'&&x[0]!=='timelapse')]).filter(g=>g[1].length).map(([g,items])=>`<h4>${g}</h4><div class="mg">${items.map(([id,i,l,d])=>`<button class="${S.mode===id?'on':''}" data-a="pick" data-v="${id}">${ic(i)}${esc(l)}<small>${esc(d)}</small></button>`).join('')}</div>`).join('')}</div>`;
@@ -204,7 +232,7 @@ function revHTML(){
   const canGif=['live','video','burst'].includes(c.type);
   return `<div class="rev">${sbar()}<div class="ab"><button class="ib" data-a="back" aria-label="Back">${ic('arrow_back')}</button><h2 style="font-size:16px">${tag}<br><small style="opacity:.6;font-weight:400">${c.t} · ${S.rev+1} of ${S.caps.length}</small></h2>
    <button class="ib" data-a="info" aria-label="Details">${ic('info')}</button></div>
-   <div class="ph"><div class="fr ${wide?'wide':''}">${scene(c.look,wide?'-200 120 700 280':'0 0 300 400')}</div>
+   <div class="ph"><div class="fr ${wide?'wide':''}">${scene(c.look,wide?'-200 120 700 280':'0 0 300 400')}${frameHTML(c.frame)}</div>
    ${c.type==='live'?`<div class="badge" style="top:12px">${ic('motion_photos_on','s')} Press and hold to play</div>`:''}
    ${S.rev>0?`<button class="ib" style="position:absolute;left:4px;top:50%" data-a="rprev" aria-label="Previous">${ic('chevron_left')}</button>`:''}
    ${S.rev<S.caps.length-1?`<button class="ib" style="position:absolute;right:4px;top:50%" data-a="rnext" aria-label="Next">${ic('chevron_right')}</button>`:''}</div>
@@ -218,7 +246,7 @@ function editSheet(){
 }
 function infoSheet(){
   const c=S.caps[S.rev];
-  const rows=[['Location',S.set.loc?'Saved':'Not saved'],['Phone model','Removed'],['Taken',c.t],['Size',c.size],['On-device enhancement',c.enh],['Saved to',['Phone · DCIM/FluidCamera','SD card','Your chosen folder','Encrypted vault'][S.set.save]]];
+  const rows=[['Location',S.set.loc?'Saved':'Not saved'],['Phone model','Removed'],['Taken',c.t],['Size',c.size],['On-device enhancement',c.enh],...(c.frame?[['Frame',frameName(c.frame)+(S.set.frameOrig?' · a copy without the frame is kept too':'')]]:[]),['Saved to',['Phone · DCIM/FluidCamera','SD card','Your chosen folder','Encrypted vault'][S.set.save]]];
   return `<div class="scrim" data-a="close"></div><div class="sheet lt"><div class="grab"></div><h3>Details</h3>${rows.map(([a,b])=>`<div class="it" style="min-height:48px"><span class="t">${a}<small>${esc(b)}</small></span></div>`).join('')}</div>`;
 }
 function delDlg(){return `<div class="scrim" data-a="close"></div><div class="dlg"><h3>Delete this ${S.caps[S.rev].type==='video'?'video':'photo'}?</h3><p>It goes to the phone's trash for 30 days.</p><div class="acts"><button class="tb" data-a="close">Cancel</button><button class="tb" data-a="delok">Delete</button></div></div>`;}
@@ -328,10 +356,10 @@ function shadeHTML(){
 function render(){
   let h={bglib:libHTML,cam:camHTML,review:revHTML,settings:setHTML,about:aboutHTML,bg:bgHTML,vault:vaultHTML,home:homeHTML,shade:()=>homeHTML()+shadeHTML()}[S.screen]();
   const sh=S.sheet;
-  if(sh){ if(sh==='more')h+=moreSheet(); else if(sh==='edit')h+=editSheet(); else if(sh==='info')h+=infoSheet(); else if(sh==='del')h+=delDlg(); else if(sh==='lib')h+=libSheet();
+  if(sh){ if(sh==='more')h+=moreSheet(); else if(sh==='frames')h+=framesSheet(); else if(sh==='edit')h+=editSheet(); else if(sh==='info')h+=infoSheet(); else if(sh==='del')h+=delDlg(); else if(sh==='lib')h+=libSheet();
     else if(sh.startsWith('choice:'))h+=choiceDlg(sh.slice(7)); }
   if(S.toast) h+=`<div class="snack ${S.screen==='cam'||S.screen==='review'?'tp':''}" role="status"><span>${esc(S.toast.msg)}</span>${S.toast.act?`<button data-a="snackact">${esc(S.toast.act)}</button>`:''}</div>`;
-  {const p=pst(S.bg); if(p&&p.mini&&!(p.kind==='video'&&p.lens===2)&&!(S.screen==='cam'&&S.mode==='bgmode')&&!S.off){const sz=p.mini===1?[56,76]:[96,128];const x=S.mini.x??(340-sz[0]),y=S.mini.y??120;h+=`<div class="mini" id="mini" style="width:${sz[0]}px;height:${sz[1]}px;left:${x}px;top:${y}px" role="button" aria-label="Background preview, drag to move, tap to open">${scene(p.kind==='video'&&p.lens===1?'':'')}<i class="blink"></i><button data-a="miniclose" aria-label="Hide preview">${ic('close','s')}</button></div>`;}}
+  {const p=pst(S.bg); if(p&&p.mini&&!(p.kind==='video'&&p.lens===2)&&!(S.screen==='cam'&&S.mode==='bgmode')&&!S.off){const sz=[56,76];const x=S.mini.x??(340-sz[0]),y=S.mini.y??120;h+=`<div class="mini" id="mini" style="width:${sz[0]}px;height:${sz[1]}px;left:${x}px;top:${y}px" role="button" aria-label="Background preview, drag to move, tap to open">${scene(p.kind==='video'&&p.lens===1?'':'')}<i class="blink"></i><button data-a="miniclose" aria-label="Hide preview">${ic('close','s')}</button></div>`;}}
   if(S.off) h+=`<div class="off" data-a="wake">${S.bg?'<i class="dot"></i>':''}<p style="text-align:center;margin:0">Screen off · ${S.bg?`${pst(S.bg).name} still running<br><span>${bgStat()}</span><br>`:''}tap or press power to wake</p></div>`;
   scr.innerHTML=h;
   if(S.flashNow){S.flashNow=0;const fl=$('#fl');if(fl)requestAnimationFrame(()=>fl.classList.add('go'));}
@@ -340,14 +368,14 @@ function render(){
   document.querySelectorAll('#jumps button').forEach(b=>b.classList.toggle('on',b.dataset.v===curJump()));
   document.querySelectorAll('#states button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.state));
 }
-const curJump=()=>S.off?'screenoff':S.sheet==='more'?'more':S.screen==='cam'&&S.mode==='pro'?'pro':S.screen==='cam'&&S.mode==='bgmode'?'bgmode':S.screen;
+const curJump=()=>S.off?'screenoff':S.sheet==='more'?'more':S.sheet==='frames'?'frames':S.screen==='cam'&&S.mode==='pro'?'pro':S.screen==='cam'&&S.mode==='bgmode'?'bgmode':S.screen;
 
 /* ---------- capture ---------- */
 let busyT, recT;
 function addCap(type){
   const m=S.mode, look=(capLook[m]||'')+(S.mode==='pro'&&S.set.ai?'':'');
   const enh=S.set.ai?({night:'Night stacking · 12 frames',astro:'Night stacking · 30 frames',portrait:'Depth blur · HDR 6 frames'}[m]||(S.zoom>=2&&S.set.superres?'Super-resolution · 8 frames':'HDR · 6 frames')):'Off';
-  S.caps.push({type,look,t:'Today '+clock(),size:{video:'86 MB',gif:'3.4 MB',pano:'14 MB',raw:'28 MB',burst:'62 MB',doc:'420 KB'}[type]||'4.2 MB',enh,len:dur(Math.max(1,S.recT))});
+  S.caps.push({frame:NOFRAME.has(m)||type==='pano'?null:S.frame,type,look,t:'Today '+clock(),size:{video:'86 MB',gif:'3.4 MB',pano:'14 MB',raw:'28 MB',burst:'62 MB',doc:'420 KB'}[type]||'4.2 MB',enh,len:dur(Math.max(1,S.recT))});
   S.rev=S.caps.length-1;
   S.flashNow=1;
 }
@@ -405,6 +433,13 @@ function act(a,v,el){
   case 'go': return go(v);
   case 'back': return back();
   case 'close': S.sheet=null; return render();
+  case 'frames': S.sheet='frames'; return render();
+  case 'frameoff': S.frame=null; return snack('Frame removed');
+  case 'framepick': S.frame=v||null; S.sheet=null; return snack(v?frameName(v)+' frame on · it will be in your photos':'No frame');
+  case 'frameadd': {const n=S.myFrames.length+1; const id='mine'+n; S.myFrames.push([id,'My frame '+n,'From your photos']); S.frame=id; S.sheet=null; return snack('Android photo picker opened · see-through parts show the camera');}
+  case 'framedel': S.myFrames=S.myFrames.filter(f=>f[0]!==v); if(S.frame===v)S.frame=null; return snack('Frame deleted');
+  case 'frametpl': return snack('Saved FluidCamera-frame-'+v.replace(':','x')+'.png to Downloads');
+  case 'framecopy': return snack('Saved FluidCamera-frame-'+S.frame+'.png to Downloads');
   case 'topmore': S.topMore=!S.topMore; return render();
   case 'cat': {if(S.rec)return snack('Stop recording first'); S.cat=v; const nm=S.lastBy[v]; return act('mode',nm);}
   case 'mode': S.cat=catOf(v); if(v==='bgmode'&&!S.bg)S.bgSel=S.cat; S.lastBy[S.cat]=v; S.mode=v; S.rec=false; clearInterval(recT); S.proSel=null; return render();
@@ -484,14 +519,14 @@ function act(a,v,el){
 const vaultMoved=[];
 function jump(v){
   S.sheet=null; S.off=false;
-  const map={home:()=>{S.screen='home';S.stack=[];},cam:()=>{S.stack=['home'];S.screen='cam';S.cat='photo';S.mode='photo';S.rec=false;},more:()=>{S.stack=['home'];S.screen='cam';S.sheet='more';},pro:()=>{S.stack=['home'];S.screen='cam';S.cat='photo';S.mode='pro';},
+  const map={home:()=>{S.screen='home';S.stack=[];},cam:()=>{S.stack=['home'];S.screen='cam';S.cat='photo';S.mode='photo';S.rec=false;},more:()=>{S.stack=['home'];S.screen='cam';S.sheet='more';},frames:()=>{S.stack=['home'];S.screen='cam';S.cat='photo';S.mode='photo';S.sheet='frames';},pro:()=>{S.stack=['home'];S.screen='cam';S.cat='photo';S.mode='pro';},
    review:()=>{if(!S.caps.length){S.mode='photo';addCap('live');S.mode='night';addCap('photo');S.mode='photo';}S.stack=['home','cam'];S.screen='review';},
    bg:()=>{S.stack=['home'];S.screen='bg';},bgmode:()=>{S.stack=['home'];S.screen='cam';S.cat='video';if(!S.bg)S.bgSel='video';S.mode='bgmode';},bglib:()=>{S.stack=['home','bg'];S.screen='bglib';},screenoff:()=>{if(!S.bg)bgStart('video');S.off=true;},shade:()=>{S.screen='shade';S.stack=['home'];},vault:()=>{S.stack=['home'];S.screen='vault';},settings:()=>{S.stack=['home','cam'];S.screen='settings';},about:()=>{S.stack=['home','cam','settings'];S.screen='about';}};
   map[v](); render();
 }
 
 /* guide panel */
-$('#jumps').innerHTML=[['home','home','Home screen and widget'],['cam','photo_camera','Viewfinder'],['more','apps','More modes'],['pro','tune','Pro controls'],['review','photo','Review and edit hand-off'],['bgmode','radio_button_checked','Background mode'],['bg','tune','Background settings'],['bglib','lock_open','Background captures'],['screenoff','mobile_off','Screen off while recording'],['shade','expand_more','Quick settings tile'],['vault','lock','Vault'],['settings','settings','Settings'],['about','system_update','About and updates']].map(([v,i,l])=>`<button data-a="jump" data-v="${v}">${ic(i,'s')}${l}</button>`).join('');
+$('#jumps').innerHTML=[['home','home','Home screen and widget'],['cam','photo_camera','Viewfinder'],['more','apps','More modes'],['frames','filter_frames','Photo frames'],['pro','tune','Pro controls'],['review','photo','Review and edit hand-off'],['bgmode','radio_button_checked','Background mode'],['bg','tune','Background settings'],['bglib','lock_open','Background captures'],['screenoff','mobile_off','Screen off while recording'],['shade','expand_more','Quick settings tile'],['vault','lock','Vault'],['settings','settings','Settings'],['about','system_update','About and updates']].map(([v,i,l])=>`<button data-a="jump" data-v="${v}">${ic(i,'s')}${l}</button>`).join('');
 $('#states').innerHTML=[['normal','Normal'],['denied','Camera permission denied'],['busy','Camera in use'],['storage','Storage almost full'],['hot','Phone too warm']].map(([v,l])=>`<button data-a="state" data-v="${v}">${l}</button>`).join('');
 
 /* events */

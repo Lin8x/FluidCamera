@@ -3,8 +3,8 @@
   "title": "FluidCamera app: viewfinder, modes, review, background recorder, vault, settings",
   "artifact": "https://claude.ai/artifact/UNe6bcqZnqTyZaC3r6zHmQ",
   "status": "approved",
-  "approved": "2026-12-09",
-  "approved_version": "0.1.0 (before first release)",
+  "approved": "2026-12-12",
+  "approved_version": "0.3.0 (v9 mockup)",
   "approved_commit": null,
   "sources": [
     "app/src/main/kotlin/io/github/lin8x/fluidcamera/ui/**",
@@ -27,6 +27,7 @@
     "Photo and Video are two separate switches above the shutter, with each one's sub-modes in a row just above (Dan, 2026-12-09).",
     "Torch and Dual camera are general top-bar options in every mode that supports them, including Video and Background (Dan, 2026-12-09).",
     "Top bar decluttered: timer, aspect ratio and enhancement sit behind an expand button.",
-    "Approved by Dan on 2026-12-09 (\"ok release it!\")."
+    "Approved by Dan on 2026-12-09 (\"ok release it!\").",
+    "v9: photo frames and stickers (7 built-in: Instant, Film strip, Postcard, Party, Hearts, Ticket, Magazine; add your own PNG with see-through middle via the Android photo picker; download blank see-through templates 4:3/16:9/1:1/9:16 with safe area marked to Downloads; save a built-in frame as an image; option to also keep the photo without the frame, on by default), frame button in the top bar opens a Frames sheet, live in the viewfinder and burned into the saved photo exactly as shown; not in Panorama, scanning tools or Background"
   ]
 }

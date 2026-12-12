@@ -4,7 +4,7 @@ Every new or reworked screen starts here, as a clickable HTML mockup, before any
 
 | Mockup | What it covers | Status | Link |
 |---|---|---|---|
-| [camera](camera/) | Viewfinder, Photo and Video modes, zoom, review, background capture, widget, settings | approved 2026-12-09 | [open](https://claude.ai/artifact/UNe6bcqZnqTyZaC3r6zHmQ) |
+| [camera](camera/) | Viewfinder, Photo and Video modes, zoom, review, background capture, widget, settings, photo frames (v9) | approved 2026-12-12 | [open](https://claude.ai/artifact/UNe6bcqZnqTyZaC3r6zHmQ) |
 
 Open a mockup's `index.html` in a browser to click through it. Mockups use made-up data, simulate
 the app, and are never shipped. The camera mockup also shows features planned for later versions
