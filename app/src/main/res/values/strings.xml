@@ -373,4 +373,8 @@
     <string name="upd_hide">Hide</string>
     <string name="update_install_failed">Android\'s installer couldn\'t be opened. Try again.</string>
     <string name="verify_not_newer">The download isn\'t a newer version, so it wasn\'t installed.</string>
+    <string name="hdr_on">HDR on (slower, for still scenes)</string>
+    <string name="hdr_off">HDR off</string>
+    <string name="size_full">Max MP</string>
+    <string name="size_small">4 MP</string>
 </resources>

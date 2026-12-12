@@ -78,6 +78,7 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     /** Photo > Normal: the phone's HDR extension (off by default for sharp, instant photos). */
     var hdr by mutableStateOf(prefs.hdr)
     var hasHdr by mutableStateOf(false)
+    var smallPhotos by mutableStateOf(prefs.smallPhotos)
     val qr = QrScanner()
     val timelapse = Timelapse()
     var timelapseMs by mutableStateOf(prefs.timelapseMs)
@@ -225,7 +226,8 @@ class CameraController(private val context: Context, private val owner: Lifecycl
                 cameraError = null
                 info = rig.bind(owner, RigConfig(
                     front = useFront, photo = mode != Mode.QR && mode != Mode.TIMELAPSE, video = v && mode != Mode.TIMELAPSE, preview = pv.surfaceProvider,
-                    pro = mode == Mode.PRO, raw = raw, slowMo = mode == Mode.SLOWMO && v,
+                    pro = mode == Mode.PRO, raw = raw && !background && (mode == Mode.PRO || (mode == Mode.NORMAL && !hdr)), slowMo = mode == Mode.SLOWMO && v,
+                    smallPhotos = smallPhotos,
                     analyzer = when (mode) { Mode.QR -> qr.analyzer; Mode.TIMELAPSE -> if (v) timelapse.analyzer else null; else -> null },
                     analysisSize = if (mode == Mode.TIMELAPSE) android.util.Size(1920, 1080) else android.util.Size(1280, 720),
                     analysisRgba = mode == Mode.TIMELAPSE,
@@ -320,6 +322,7 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     }
 
     fun updateManual(m: Manual) { manual = m; rig.applyManual(m) }
+    fun toggleSize() { smallPhotos = !smallPhotos; prefs.smallPhotos = smallPhotos; rebind() }
     fun toggleHdr() { hdr = !hdr; prefs.hdr = hdr; rebind() }
     fun toggleRaw() { raw = !raw; prefs.proRaw = raw; rebind() }
 

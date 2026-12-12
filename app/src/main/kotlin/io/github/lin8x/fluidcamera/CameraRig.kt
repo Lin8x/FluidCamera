@@ -76,6 +76,8 @@ data class RigConfig(
     val pro: Boolean = false,
     /** Zero-shutter-lag photos; turned off only if this camera refuses them. */
     val zsl: Boolean = true,
+    /** Photo size: false = the full sensor resolution, true = about 4 MP (smaller files). */
+    val smallPhotos: Boolean = false,
     /** Slow motion: a high-speed video session (120 or 240 fps, played back slowed down). */
     val slowMo: Boolean = false,
     val raw: Boolean = false,
@@ -217,21 +219,22 @@ class CameraRig(private val context: Context) {
         val wantPhoto = cfg.photo && (!cfg.video || photoInVideo)
         // Photos: the largest size the sensor gives third-party apps at this ratio, best-quality processing, JPEG 95.
         val photoRes = ResolutionSelector.Builder().setAspectRatioStrategy(ratio)
-            .setResolutionStrategy(ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY).build()
+            .setResolutionStrategy(if (cfg.smallPhotos) ResolutionStrategy(android.util.Size(2304, 1728), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)
+                                   else ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY).build()
         val ic = if (wantPhoto) ImageCapture.Builder()
             .setResolutionSelector(photoRes)
             // Zero shutter lag: the photo is the frame you saw when you pressed, from the camera's own buffer, so a
             // moving hand can't blur it. Extensions (Night, Portrait, HDR) and RAW need their own slower capture.
             .setCaptureMode(when {
                 cfg.extension != ExtensionMode.NONE && !cfg.video && !cfg.pro && cfg.analyzer == null -> ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
-                cfg.pro && cfg.raw -> ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
+                cfg.raw -> ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
                 cfg.zsl -> ImageCapture.CAPTURE_MODE_ZERO_SHUTTER_LAG
                 else -> ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
             })
             .setJpegQuality(95)
             .apply {
                 val formats = runCatching { ImageCapture.getImageCaptureCapabilities(p.getCameraInfo(selector(cfg.front))).supportedOutputFormats }.getOrDefault(emptySet())
-                if (cfg.pro && cfg.raw && ImageCapture.OUTPUT_FORMAT_RAW_JPEG in formats) setOutputFormat(ImageCapture.OUTPUT_FORMAT_RAW_JPEG)
+                if (cfg.raw && ImageCapture.OUTPUT_FORMAT_RAW_JPEG in formats) setOutputFormat(ImageCapture.OUTPUT_FORMAT_RAW_JPEG)
             }
             .setTargetRotation(cfg.targetRotation)
             .build() else null

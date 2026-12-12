@@ -58,6 +58,8 @@ import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FlashAuto
+import androidx.compose.material.icons.filled.HdrOff
+import androidx.compose.material.icons.filled.HdrOn
 import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.FlashlightOff
@@ -226,6 +228,9 @@ private fun TopBar(c: CameraController, rot: Float, moreOpen: Boolean, onSetting
             val (icon, label) = when (c.flash) { 1 -> Icons.Filled.FlashAuto to R.string.flash_auto; 2 -> Icons.Filled.FlashOn to R.string.flash_on; else -> Icons.Filled.FlashOff to R.string.flash_off }
             TopIcon(icon, stringResource(label), rot, on = c.flash != 0) { c.cycleFlash() }
         }
+        if (!c.video && !c.background && c.mode == Mode.NORMAL && c.hasHdr) {
+            TopIcon(if (c.hdr) Icons.Filled.HdrOn else Icons.Filled.HdrOff, stringResource(if (c.hdr) R.string.hdr_on else R.string.hdr_off), rot, on = c.hdr) { c.toggleHdr() }
+        }
         if (!c.background && c.info.hasFlash && !bgRunning) {
             TopIcon(if (c.torch) Icons.Filled.FlashlightOn else Icons.Filled.FlashlightOff,
                 stringResource(if (c.torch) R.string.torch_on else R.string.torch_off), rot, on = c.torch) { c.toggleTorch() }
@@ -254,6 +259,9 @@ private fun MoreBar(c: CameraController, rot: Float) {
             Icon(Icons.Filled.AspectRatio, stringResource(R.string.aspect_ratio, rl), tint = Color.White, modifier = Modifier.rotate(rot))
             Text(rl, color = Color.White, fontSize = 10.sp)
         }
+        // Photo size, and RAW (a DNG next to each JPEG) where the camera offers it.
+        Chip(stringResource(if (c.smallPhotos) R.string.size_small else R.string.size_full)) { c.toggleSize() }
+        if (c.proCaps.raw && !c.hdr && c.mode == Mode.NORMAL) Chip(stringResource(R.string.pro_raw) + if (c.raw) " ✓" else "") { c.toggleRaw() }
     }
 }
 

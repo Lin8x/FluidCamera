@@ -164,6 +164,9 @@ class Prefs(context: Context) {
     var timelapseMs: Long
         get() = sp.getLong("timelapseMs", 500L)
         set(v) = sp.edit { putLong("timelapseMs", v) }
+    var smallPhotos: Boolean
+        get() = sp.getBoolean("smallPhotos", false)
+        set(v) = sp.edit { putBoolean("smallPhotos", v) }
     var hdr: Boolean
         get() = sp.getBoolean("hdr", false)
         set(v) = sp.edit { putBoolean("hdr", v) }
