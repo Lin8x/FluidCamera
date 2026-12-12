@@ -163,40 +163,55 @@ fun CameraScreen(
     val iconRot by animateFloatAsState(turn, spring(stiffness = 300f), label = "iconRot")
     var moreTop by remember { mutableStateOf(false) }
 
-    // Safe drawing: below the status bar and clear of the camera cutout and rounded corners, above the navigation bar.
-    Column(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(WindowInsets.safeDrawing)) {
-        // Top bar
-        TopBar(c, iconRot, moreTop, onSettings = onSettings, onMore = { moreTop = !moreTop })
-        AnimatedVisibility(moreTop && !c.background && !c.video) { MoreBar(c, iconRot) }
-
-        // Viewfinder
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            if (!c.hasCameraPermission) PermissionPanel(onAllowCamera)
-            else {
-                Viewfinder(c, bgRunning = bg != null, onBgSettings = { onBgSettings(c.bgKind) })
-                if (bg != null) BackgroundRunningPanel(c, onBgCaptures)
+    // Apple-style framing: the preview is exactly what's captured (4:3 or 1:1 photos under the top bar, 16:9
+    // photos and 9:16 video as large as fits), never cropped or stretched; the controls sit over the black bands.
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(WindowInsets.safeDrawing)) {
+        val sw = maxWidth; val sh = maxHeight
+        val r = if (c.video) 9f / 16f else c.ratio.w.toFloat() / c.ratio.h
+        var fw = sw; var fh = sw / r
+        if (fh > sh) { fh = sh; fw = sh * r }
+        val photoTop = 56.dp + if (moreTop && !c.background && !c.video) 52.dp else 0.dp
+        val top = if (!c.video && r >= 0.7f && fh + photoTop <= sh) photoTop else (sh - fh) / 2
+        val spec = spring<androidx.compose.ui.unit.Dp>(stiffness = 500f)
+        val aw by animateDpAsState(fw, spec, label = "fw")
+        val ah by animateDpAsState(fh, spec, label = "fh")
+        val at by animateDpAsState(top, spec, label = "ft")
+        Box(Modifier.offset(x = (sw - aw) / 2, y = at).size(aw, ah).clipToBounds()) {
+            if (c.hasCameraPermission) Viewfinder(c, bgRunning = bg != null, onBgSettings = { onBgSettings(c.bgKind) })
+        }
+        // Over the frame only where the frame reaches into the controls (tall video), a soft shade keeps them readable.
+        val shade = if (c.video) Color.Black.copy(alpha = .35f) else Color.Transparent
+        Column(Modifier.fillMaxSize()) {
+            Column(Modifier.background(shade)) {
+                TopBar(c, iconRot, moreTop, onSettings = onSettings, onMore = { moreTop = !moreTop })
+                AnimatedVisibility(moreTop && !c.background && !c.video) { MoreBar(c, iconRot) }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                if (!c.hasCameraPermission) PermissionPanel(onAllowCamera)
+                else if (bg != null) BackgroundRunningPanel(c, onBgCaptures)
                 else if (c.mode == Mode.QR) Box(Modifier.align(Alignment.BottomCenter)) { QrCard(c) }
             }
-        }
-
-        if (c.mode == Mode.PRO && c.bound && bg == null && c.hasCameraPermission) ProPanel(c)
-        if (c.mode == Mode.TIMELAPSE && c.video && bg == null && c.hasCameraPermission) TimelapsePanel(c)
-        if (c.mode == Mode.SLOWMO && c.video && c.bound && bg == null) SlowMoLabel(c)
-        // Zoom
-        Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) {
-            if (c.hasCameraPermission && bg == null && c.bound) ZoomBar(c, iconRot)
-        }
-        // Sub-modes
-        ModeStrip(c)
-        // Photo / Video switch
-        CategorySwitch(c)
-        // Shutter row
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 20.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            Thumb(c, iconRot) { if (c.background) onBgCaptures() else onReview() }
-            Shutter(c, bg != null) { view.tick(strong = true); c.shutter(onNeedMic, onNeedNotifications) }
-            if (c.video && !c.background) SnapButton(c) { view.tick(); c.takePhoto() }
-            else RoundIcon(Icons.Filled.Cameraswitch, stringResource(R.string.switch_camera), Modifier.rotate(iconRot), enabled = c.hasFront && !c.recording && bg == null && !c.background) {
-                view.tick(); c.flip()
+            Column(Modifier.background(shade)) {
+                if (c.mode == Mode.PRO && c.bound && bg == null && c.hasCameraPermission) ProPanel(c)
+                if (c.mode == Mode.TIMELAPSE && c.video && bg == null && c.hasCameraPermission) TimelapsePanel(c)
+                if (c.mode == Mode.SLOWMO && c.video && c.bound && bg == null) SlowMoLabel(c)
+                // Zoom
+                Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) {
+                    if (c.hasCameraPermission && bg == null && c.bound) ZoomBar(c, iconRot)
+                }
+                // Sub-modes
+                ModeStrip(c)
+                // Photo / Video switch
+                CategorySwitch(c)
+                // Shutter row
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 20.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    Thumb(c, iconRot) { if (c.background) onBgCaptures() else onReview() }
+                    Shutter(c, bg != null) { view.tick(strong = true); c.shutter(onNeedMic, onNeedNotifications) }
+                    if (c.video && !c.background) SnapButton(c) { view.tick(); c.takePhoto() }
+                    else RoundIcon(Icons.Filled.Cameraswitch, stringResource(R.string.switch_camera), Modifier.rotate(iconRot), enabled = c.hasFront && !c.recording && bg == null && !c.background) {
+                        view.tick(); c.flip()
+                    }
+                }
             }
         }
     }
@@ -279,7 +294,6 @@ private fun PermissionPanel(onAllow: () -> Unit) {
 private fun Viewfinder(c: CameraController, bgRunning: Boolean, onBgSettings: () -> Unit) {
     val view = LocalView.current
     val density = LocalDensity.current
-    val ratio = if (c.video || c.background) 9f / 16f else c.ratio.w.toFloat() / c.ratio.h
     var focus by remember { mutableStateOf<Offset?>(null) }
     var focusAt by remember { mutableLongStateOf(0L) }
     val flash = remember { Animatable(0f) }
@@ -287,13 +301,13 @@ private fun Viewfinder(c: CameraController, bgRunning: Boolean, onBgSettings: ()
     val swipeEnabled = Prefs.get(view.context).swipeModes
     // Photos: full screen width at the chosen ratio (what you see is what you get). Video and Background: fill the
     // whole viewfinder area, cropped at the edges, instead of shrinking to a narrow 9:16 strip.
-    val frame = if (c.video || c.background) Modifier.fillMaxSize() else Modifier.fillMaxWidth().aspectRatio(ratio)
-    Box(frame.clipToBounds()) {
+    Box(Modifier.fillMaxSize().clipToBounds()) {
         AndroidView(
             factory = { ctx ->
                 PreviewView(ctx).apply {
                     implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-                    scaleType = PreviewView.ScaleType.FILL_CENTER
+                    // The frame already has the capture's shape, so FIT shows all of it with nothing cut off.
+                    scaleType = PreviewView.ScaleType.FIT_CENTER
                     c.previewView = this
                     c.rebind()
                 }
@@ -642,12 +656,15 @@ private fun Shutter(c: CameraController, bgRunning: Boolean, onClick: () -> Unit
             // Tap: the shutter. Hold (photo, Normal or Pro): a burst until you let go.
             awaitEachGesture {
                 awaitFirstDown(); held = true
+                // Photos fire the moment your finger touches, not when it lifts: no lag, no shake from letting go.
+                val photoNow = !c.video && !c.background && c.timer == 0 && c.countdown == 0
+                if (photoNow) onClick()
                 val up = withTimeoutOrNull(350) { waitForUpOrCancellation() }
-                if (up != null) { held = false; onClick(); return@awaitEachGesture }
+                if (up != null) { held = false; if (!photoNow) onClick(); return@awaitEachGesture }
                 if (c.canBurst) { view.tick(strong = true); c.startBurst() }
                 waitForUpOrCancellation()
                 held = false
-                if (c.bursting) c.stopBurst() else if (!c.canBurst) onClick()
+                if (c.bursting) c.stopBurst() else if (!c.canBurst && !photoNow) onClick()
             }
         }
         .semantics { contentDescription = label; role = Role.Button; onClick { onClick(); true } },

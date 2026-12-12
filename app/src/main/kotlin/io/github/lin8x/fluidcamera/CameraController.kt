@@ -75,6 +75,9 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     var manual by mutableStateOf(Manual()); private set
     var raw by mutableStateOf(prefs.proRaw)
     var proCaps by mutableStateOf(ProCaps())
+    /** Photo > Normal: the phone's HDR extension (off by default for sharp, instant photos). */
+    var hdr by mutableStateOf(prefs.hdr)
+    var hasHdr by mutableStateOf(false)
     val qr = QrScanner()
     val timelapse = Timelapse()
     var timelapseMs by mutableStateOf(prefs.timelapseMs)
@@ -194,6 +197,7 @@ class CameraController(private val context: Context, private val owner: Lifecycl
         hasNight = rig.extensionAvailable(ExtensionMode.NIGHT, false)
         hasPortrait = rig.extensionAvailable(ExtensionMode.BOKEH, false)
         hasSlowMo = rig.slowMoSupported(false)
+        hasHdr = rig.extensionAvailable(ExtensionMode.HDR, false)
         dualSupported = rig.dualSupported()
         prefs.dualSupported = dualSupported
     }
@@ -208,8 +212,10 @@ class CameraController(private val context: Context, private val owner: Lifecycl
             val ext = when (mode) {
                 Mode.NIGHT -> ExtensionMode.NIGHT
                 Mode.PORTRAIT -> ExtensionMode.BOKEH
-                // Normal photos use the phone's own HDR processing where it offers it (Pixel does, without Play Services).
-                else -> if (!video && !background && rig.extensionAvailable(ExtensionMode.HDR, front)) ExtensionMode.HDR else ExtensionMode.NONE
+                // Normal photos: zero shutter lag by default (sharp). HDR (the phone's multi-frame processing) only when
+                // switched on, since it captures a moment after the press.
+                Mode.NORMAL -> if (hdr && !video && !background && rig.extensionAvailable(ExtensionMode.HDR, front)) ExtensionMode.HDR else ExtensionMode.NONE
+                else -> ExtensionMode.NONE
             }
             val v = video && !background
             // In Background mode the preview shows the saved background camera and zoom.
@@ -314,6 +320,7 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     }
 
     fun updateManual(m: Manual) { manual = m; rig.applyManual(m) }
+    fun toggleHdr() { hdr = !hdr; prefs.hdr = hdr; rebind() }
     fun toggleRaw() { raw = !raw; prefs.proRaw = raw; rebind() }
 
     /** Back to Photo > Normal ("When the camera opens: Photo camera"). */

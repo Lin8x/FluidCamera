@@ -74,6 +74,8 @@ data class RigConfig(
     val fastShutter: Boolean = true,
     /** Pro mode: no extension, manual controls allowed, RAW + JPEG when [raw] and the camera can. */
     val pro: Boolean = false,
+    /** Zero-shutter-lag photos; turned off only if this camera refuses them. */
+    val zsl: Boolean = true,
     /** Slow motion: a high-speed video session (120 or 240 fps, played back slowed down). */
     val slowMo: Boolean = false,
     val raw: Boolean = false,
@@ -194,6 +196,8 @@ class CameraRig(private val context: Context) {
                 .onFailure { Log.w(TAG, "Dual camera didn't start", it) }
         }
         runCatching { return bindSingle(p, owner, cfg, photoInVideo = true) }
+            .onFailure { Log.w(TAG, "Bind failed, trying without zero shutter lag", it) }
+        if (cfg.zsl) runCatching { return bindSingle(p, owner, cfg.copy(zsl = false), photoInVideo = true) }
             .onFailure { Log.w(TAG, "Bind failed, trying without photos during video", it) }
         if (cfg.extension != ExtensionMode.NONE) {
             runCatching { return bindSingle(p, owner, cfg.copy(extension = ExtensionMode.NONE), photoInVideo = true) }
@@ -216,7 +220,14 @@ class CameraRig(private val context: Context) {
             .setResolutionStrategy(ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY).build()
         val ic = if (wantPhoto) ImageCapture.Builder()
             .setResolutionSelector(photoRes)
-            .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+            // Zero shutter lag: the photo is the frame you saw when you pressed, from the camera's own buffer, so a
+            // moving hand can't blur it. Extensions (Night, Portrait, HDR) and RAW need their own slower capture.
+            .setCaptureMode(when {
+                cfg.extension != ExtensionMode.NONE && !cfg.video && !cfg.pro && cfg.analyzer == null -> ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
+                cfg.pro && cfg.raw -> ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
+                cfg.zsl -> ImageCapture.CAPTURE_MODE_ZERO_SHUTTER_LAG
+                else -> ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
+            })
             .setJpegQuality(95)
             .apply {
                 val formats = runCatching { ImageCapture.getImageCaptureCapabilities(p.getCameraInfo(selector(cfg.front))).supportedOutputFormats }.getOrDefault(emptySet())
@@ -330,7 +341,16 @@ class CameraRig(private val context: Context) {
         )
         extraCrop = 1f; zoom = 1f
         pro = proCaps(cam)
-        if (!config.pro) runCatching { Camera2CameraControl.from(cam.cameraControl).clearCaptureRequestOptions() }
+        if (!config.pro) runCatching {
+            val cc = Camera2CameraControl.from(cam.cameraControl)
+            cc.clearCaptureRequestOptions()
+            // Photos, handheld: auto exposure never goes slower than 1/30 s (a steady frame rate of at least ~24-30),
+            // so dim rooms come out a little darker and noisier rather than smeared.
+            if (!config.video && config.extension == ExtensionMode.NONE) steadyFpsRange(cam)?.let { range ->
+                cc.setCaptureRequestOptions(CaptureRequestOptions.Builder()
+                    .setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, range).build())
+            }
+        }
         return info
     }
 
@@ -349,6 +369,13 @@ class CameraRig(private val context: Context) {
             evStep = es.exposureCompensationStep.toFloat(),
         )
     }.getOrDefault(ProCaps())
+
+    /** The camera's frame-rate range closest to a fixed 30 fps (minimum at least 24), or null. */
+    @androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
+    private fun steadyFpsRange(cam: Camera): android.util.Range<Int>? = runCatching {
+        Camera2CameraInfo.from(cam.cameraInfo).getCameraCharacteristic(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)
+            ?.filter { it.upper == 30 && it.lower >= 24 }?.maxByOrNull { it.lower }
+    }.getOrNull()
 
     /** Pro mode's manual ISO, shutter, focus, white balance and exposure. */
     @androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
