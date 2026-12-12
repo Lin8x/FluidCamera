@@ -1,0 +1,3 @@
+- Updates now work like FluidMessages: FluidCamera checks once a day when you open it and asks once with what's new (Update or Later)
+- Update shows a progress bar, checks the download is genuine, then Android asks you to confirm. Nothing installs silently
+- Settings > About: Check automatically, Stable or Beta, and Check for updates
