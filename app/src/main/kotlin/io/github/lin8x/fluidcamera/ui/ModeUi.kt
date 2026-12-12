@@ -16,11 +16,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -69,7 +71,7 @@ fun ProPanel(c: CameraController) {
                 ProKnob.WB -> WB.map { (res, mode) -> stringResource(res) to m.copy(awb = mode) }
                 ProKnob.EV -> (caps.ev.lower..caps.ev.upper).map { i -> evLabel(i * caps.evStep) to m.copy(ev = i) }
             }
-            LazyRow(Modifier.fillMaxWidth().height(40.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+            LazyRow(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) {
                 items(options) { (label, value) ->
                     val on = value == m
@@ -101,7 +103,7 @@ fun ProPanel(c: CameraController) {
 @Composable
 private fun ProChip(label: String, on: Boolean, onClick: () -> Unit) {
     Text(label, color = if (on) Color.Black else Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-        modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) Brand.accentOnDark else Color.White.copy(alpha = .12f))
+        modifier = Modifier.minimumInteractiveComponentSize().clip(RoundedCornerShape(50)).background(if (on) Brand.accentOnDark else Color.White.copy(alpha = .12f))
             .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp).semantics { selected = on; role = Role.Button })
 }
 
@@ -136,7 +138,7 @@ fun QrCard(c: CameraController) {
         Text(s.format.name.replace('_', ' '), color = Brand.accentOnDark, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(4.dp))
         Text(s.text, color = Color.White, maxLines = 6, overflow = TextOverflow.Ellipsis)
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             val uri = runCatching { Uri.parse(s.text.trim()) }.getOrNull()
             if (uri?.scheme?.lowercase() in setOf("http", "https", "mailto", "tel", "geo", "sms", "smsto"))
                 TextButton(onClick = { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, uri)) } }) { Text(stringResource(R.string.qr_open)) }

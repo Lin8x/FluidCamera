@@ -28,6 +28,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -169,10 +175,13 @@ fun CameraScreen(
     // photos and 9:16 video as large as fits), never cropped or stretched; the controls sit over the black bands.
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(WindowInsets.safeDrawing)) {
         val sw = maxWidth; val sh = maxHeight
+        // Small phones, split screen and big text: fewer icons up top, tighter spacing below.
+        val narrow = sw < 340.dp
+        val short = sh < 600.dp
         val r = if (c.video) 9f / 16f else c.ratio.w.toFloat() / c.ratio.h
         var fw = sw; var fh = sw / r
         if (fh > sh) { fh = sh; fw = sh * r }
-        val photoTop = 56.dp + if (moreTop && !c.background && !c.video) 52.dp else 0.dp
+        val photoTop = 56.dp + if (moreTop && hasMore(c, narrow)) 52.dp else 0.dp
         val top = if (!c.video && r >= 0.7f && fh + photoTop <= sh) photoTop else (sh - fh) / 2
         val spec = spring<androidx.compose.ui.unit.Dp>(stiffness = 500f)
         val aw by animateDpAsState(fw, spec, label = "fw")
@@ -181,12 +190,15 @@ fun CameraScreen(
         Box(Modifier.offset(x = (sw - aw) / 2, y = at).size(aw, ah).clipToBounds()) {
             if (c.hasCameraPermission) Viewfinder(c, bgRunning = bg != null, onBgSettings = { onBgSettings(c.bgKind) })
         }
-        // Over the frame only where the frame reaches into the controls (tall video), a soft shade keeps them readable.
-        val shade = if (c.video) Color.Black.copy(alpha = .35f) else Color.Transparent
+        // Over the frame only where the frame reaches into the controls (tall video, or any photo on a short screen),
+        // a soft shade keeps them readable.
+        val controlsHeight = 260.dp
+        val overlaps = top + fh > sh - controlsHeight || top < 56.dp
+        val shade = if (c.video || overlaps) Color.Black.copy(alpha = .35f) else Color.Transparent
         Column(Modifier.fillMaxSize()) {
             Column(Modifier.background(shade)) {
-                TopBar(c, iconRot, moreTop, onSettings = onSettings, onMore = { moreTop = !moreTop })
-                AnimatedVisibility(moreTop && !c.background && !c.video) { MoreBar(c, iconRot) }
+                TopBar(c, iconRot, moreTop, narrow, onSettings = onSettings, onMore = { moreTop = !moreTop })
+                AnimatedVisibility(moreTop && hasMore(c, narrow)) { MoreBar(c, iconRot, narrow) }
             }
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 if (!c.hasCameraPermission) PermissionPanel(onAllowCamera)
@@ -198,7 +210,8 @@ fun CameraScreen(
                 if (c.mode == Mode.TIMELAPSE && c.video && bg == null && c.hasCameraPermission) TimelapsePanel(c)
                 if (c.mode == Mode.SLOWMO && c.video && c.bound && bg == null) SlowMoLabel(c)
                 // Zoom
-                Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) {
+                // Very short windows (split screen) drop the zoom buttons; pinching still zooms.
+                if (sh >= 480.dp) Box(Modifier.fillMaxWidth().heightIn(min = 56.dp), contentAlignment = Alignment.Center) {
                     if (c.hasCameraPermission && bg == null && c.bound) ZoomBar(c, iconRot)
                 }
                 // Sub-modes
@@ -206,7 +219,7 @@ fun CameraScreen(
                 // Photo / Video switch
                 CategorySwitch(c)
                 // Shutter row
-                Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 20.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(top = if (short) 4.dp else 12.dp, bottom = if (short) 8.dp else 20.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     Thumb(c, iconRot) { if (c.background) onBgCaptures() else onReview() }
                     Shutter(c, bg != null) { view.tick(strong = true); c.shutter(onNeedMic, onNeedNotifications) }
                     if (c.video && !c.background) SnapButton(c) { view.tick(); c.takePhoto() }
@@ -219,49 +232,67 @@ fun CameraScreen(
     }
 }
 
+/**
+ * The top bar. On narrow screens (under 340 dp: small phones, split screen) it keeps only Settings, flash and the
+ * expand arrow, and everything else moves into the expand row, which scrolls sideways, so nothing is ever clipped.
+ */
 @Composable
-private fun TopBar(c: CameraController, rot: Float, moreOpen: Boolean, onSettings: () -> Unit, onMore: () -> Unit) {
-    val bgRunning = BgState.running
-    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+private fun TopBar(c: CameraController, rot: Float, moreOpen: Boolean, narrow: Boolean, onSettings: () -> Unit, onMore: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
         TopIcon(Icons.Filled.Settings, stringResource(R.string.settings), rot, onClick = onSettings)
         if (!c.video && !c.background && c.info.hasFlash) {
             val (icon, label) = when (c.flash) { 1 -> Icons.Filled.FlashAuto to R.string.flash_auto; 2 -> Icons.Filled.FlashOn to R.string.flash_on; else -> Icons.Filled.FlashOff to R.string.flash_off }
             TopIcon(icon, stringResource(label), rot, on = c.flash != 0) { c.cycleFlash() }
         }
-        if (!c.video && !c.background && c.mode == Mode.NORMAL && c.hasHdr) {
-            TopIcon(if (c.hdr) Icons.Filled.HdrOn else Icons.Filled.HdrOff, stringResource(if (c.hdr) R.string.hdr_on else R.string.hdr_off), rot, on = c.hdr) { c.toggleHdr() }
-        }
-        if (!c.background && c.info.hasFlash && !bgRunning) {
-            TopIcon(if (c.torch) Icons.Filled.FlashlightOn else Icons.Filled.FlashlightOff,
-                stringResource(if (c.torch) R.string.torch_on else R.string.torch_off), rot, on = c.torch) { c.toggleTorch() }
-        }
-        if (c.mode == Mode.NORMAL && !c.background && !bgRunning) {
-            TopIcon(Icons.Filled.PictureInPicture, stringResource(if (c.dual) R.string.dual_on else R.string.dual_off), rot, on = c.dual, enabled = !c.recording) { c.toggleDual() }
-        }
-        if (c.video && !c.background) {
-            TopIcon(if (c.mic) Icons.Filled.Mic else Icons.Filled.MicOff, stringResource(if (c.mic) R.string.mic_on else R.string.mic_off), rot, on = c.mic, enabled = !c.recording) { c.toggleMic() }
-            Chip(io.github.lin8x.fluidcamera.Surfaces.qualityLabel(androidx.compose.ui.platform.LocalContext.current, c.quality), enabled = !c.recording) { c.cycleQuality() }
-        }
-        if (!c.video && !c.background) {
+        if (!narrow) QuickToggles(c, rot)
+        if (hasMore(c, narrow)) {
             TopIcon(if (moreOpen) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, stringResource(R.string.more_options), rot, on = moreOpen, onClick = onMore)
         }
     }
 }
 
+/** Whether the expand row has anything to show. */
+private fun hasMore(c: CameraController, narrow: Boolean) = !c.background && (!c.video || narrow)
+
+/** HDR, torch, dual, and (video) microphone and quality: in the top bar, or in the expand row on narrow screens. */
 @Composable
-private fun MoreBar(c: CameraController, rot: Float) {
-    Row(Modifier.fillMaxWidth().height(52.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-        val (ti, tl) = when (c.timer) { 3 -> Icons.Filled.Timer3 to R.string.timer_3; 10 -> Icons.Filled.Timer10 to R.string.timer_10; else -> Icons.Filled.TimerOff to R.string.timer_off }
-        TopIcon(ti, stringResource(tl), rot, on = c.timer > 0) { c.cycleTimer() }
-        val rl = when (c.ratio) { Ratio.R4_3 -> "4:3"; Ratio.R16_9 -> "16:9"; Ratio.R1_1 -> "1:1" }
-        Column(Modifier.clip(CircleShape).clickable { c.cycleRatio() }.padding(horizontal = 12.dp, vertical = 4.dp)
-            .semantics { role = Role.Button }, horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.Filled.AspectRatio, stringResource(R.string.aspect_ratio, rl), tint = Color.White, modifier = Modifier.rotate(rot))
-            Text(rl, color = Color.White, fontSize = 10.sp)
+private fun QuickToggles(c: CameraController, rot: Float) {
+    val bgRunning = BgState.running
+    if (!c.video && !c.background && c.mode == Mode.NORMAL && c.hasHdr) {
+        TopIcon(if (c.hdr) Icons.Filled.HdrOn else Icons.Filled.HdrOff, stringResource(if (c.hdr) R.string.hdr_on else R.string.hdr_off), rot, on = c.hdr) { c.toggleHdr() }
+    }
+    if (!c.background && c.info.hasFlash && !bgRunning) {
+        TopIcon(if (c.torch) Icons.Filled.FlashlightOn else Icons.Filled.FlashlightOff,
+            stringResource(if (c.torch) R.string.torch_on else R.string.torch_off), rot, on = c.torch) { c.toggleTorch() }
+    }
+    if (c.mode == Mode.NORMAL && !c.background && !bgRunning) {
+        TopIcon(Icons.Filled.PictureInPicture, stringResource(if (c.dual) R.string.dual_on else R.string.dual_off), rot, on = c.dual, enabled = !c.recording) { c.toggleDual() }
+    }
+    if (c.video && !c.background) {
+        TopIcon(if (c.mic) Icons.Filled.Mic else Icons.Filled.MicOff, stringResource(if (c.mic) R.string.mic_on else R.string.mic_off), rot, on = c.mic, enabled = !c.recording) { c.toggleMic() }
+        Chip(io.github.lin8x.fluidcamera.Surfaces.qualityLabel(androidx.compose.ui.platform.LocalContext.current, c.quality), enabled = !c.recording) { c.cycleQuality() }
+    }
+}
+
+@Composable
+private fun MoreBar(c: CameraController, rot: Float, narrow: Boolean) {
+    // Scrolls sideways when it doesn't fit (small screens, large text).
+    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        if (narrow) QuickToggles(c, rot)
+        if (!c.video && !c.background) {
+            val (ti, tl) = when (c.timer) { 3 -> Icons.Filled.Timer3 to R.string.timer_3; 10 -> Icons.Filled.Timer10 to R.string.timer_10; else -> Icons.Filled.TimerOff to R.string.timer_off }
+            TopIcon(ti, stringResource(tl), rot, on = c.timer > 0) { c.cycleTimer() }
+            val rl = when (c.ratio) { Ratio.R4_3 -> "4:3"; Ratio.R16_9 -> "16:9"; Ratio.R1_1 -> "1:1" }
+            Column(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(CircleShape).clickable { c.cycleRatio() }.padding(horizontal = 8.dp, vertical = 4.dp)
+                .semantics { role = Role.Button }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Icon(Icons.Filled.AspectRatio, stringResource(R.string.aspect_ratio, rl), tint = Color.White, modifier = Modifier.rotate(rot))
+                Text(rl, color = Color.White, fontSize = 10.sp)
+            }
+            // Photo size, and RAW (a DNG next to each JPEG) where the camera offers it.
+            Chip(stringResource(if (c.smallPhotos) R.string.size_small else R.string.size_full)) { c.toggleSize() }
+            if (c.proCaps.raw && !c.hdr && c.mode == Mode.NORMAL) Chip(stringResource(R.string.pro_raw) + if (c.raw) " ✓" else "") { c.toggleRaw() }
         }
-        // Photo size, and RAW (a DNG next to each JPEG) where the camera offers it.
-        Chip(stringResource(if (c.smallPhotos) R.string.size_small else R.string.size_full)) { c.toggleSize() }
-        if (c.proCaps.raw && !c.hdr && c.mode == Mode.NORMAL) Chip(stringResource(R.string.pro_raw) + if (c.raw) " ✓" else "") { c.toggleRaw() }
     }
 }
 
@@ -278,7 +309,7 @@ private fun TopIcon(icon: ImageVector, label: String, rot: Float, on: Boolean = 
 @Composable
 private fun Chip(text: String, enabled: Boolean = true, onClick: () -> Unit) {
     val view = LocalView.current
-    Box(Modifier.clip(RoundedCornerShape(50)).border(1.dp, Color.White.copy(alpha = .5f), RoundedCornerShape(50))
+    Box(Modifier.minimumInteractiveComponentSize().clip(RoundedCornerShape(50)).border(1.dp, Color.White.copy(alpha = .5f), RoundedCornerShape(50))
         .clickable(enabled = enabled) { view.tick(); onClick() }.padding(horizontal = 10.dp, vertical = 6.dp).semantics { role = Role.Button }) {
         Text(text, color = Color.White.copy(alpha = if (enabled) 1f else .4f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
@@ -445,7 +476,7 @@ private fun BackgroundPills(c: CameraController, onBgSettings: () -> Unit, modif
     }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(stringResource(R.string.bg_hint), color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             BgPill(Surfaces.cameraLabel(ctx, d)) {
                 val choices = Surfaces.cameraChoices(ctx, c.bgKind)
                 val cur = choices.indexOfFirst { it.first == d.camera && (it.first == BgCamera.AUDIO_ONLY || abs(it.second - d.zoom) < 0.05f) }
@@ -459,7 +490,7 @@ private fun BackgroundPills(c: CameraController, onBgSettings: () -> Unit, modif
                 BgPill(Surfaces.intervalLabel(ctx, d.intervalSeconds)) { save(d.copy(intervalSeconds = Surfaces.next(listOf(0, 5, 10, 30, 60), d.intervalSeconds))) }
                 BgPill(Surfaces.lightLabel(ctx, d.light)) { save(d.copy(light = Surfaces.next(Light.entries, d.light))) }
             }
-            Box(Modifier.size(36.dp).clip(CircleShape).background(Brand.pill).clickable(onClick = onBgSettings), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(48.dp).clip(CircleShape).background(Brand.pill).clickable(onClick = onBgSettings), contentAlignment = Alignment.Center) {
                 Icon(Icons.Filled.Tune, stringResource(R.string.bg_all_settings), tint = Color.White, modifier = Modifier.size(18.dp))
             }
         }
@@ -469,7 +500,7 @@ private fun BackgroundPills(c: CameraController, onBgSettings: () -> Unit, modif
 @Composable
 private fun BgPill(text: String, onClick: () -> Unit) {
     Text(text, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium,
-        modifier = Modifier.clip(RoundedCornerShape(50)).background(Brand.pill).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp).semantics { role = Role.Button })
+        modifier = Modifier.minimumInteractiveComponentSize().clip(RoundedCornerShape(50)).background(Brand.pill).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp).semantics { role = Role.Button })
 }
 
 /** While background capture runs it has the camera, so the viewfinder shows its status instead. */
@@ -480,7 +511,7 @@ private fun BackgroundRunningPanel(c: CameraController, onCaptures: () -> Unit) 
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(st.startedAt) { while (true) { now = SystemClock.elapsedRealtime(); delay(1000) } }
     Box(Modifier.fillMaxSize().background(Color(0xFF0C1112)), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.verticalScroll(rememberScrollState()).padding(24.dp)) {
             Row(Modifier.clip(RoundedCornerShape(50)).background(Brand.rec).padding(horizontal = 12.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(Color.White)); Spacer(Modifier.width(6.dp))
                 Text(stringResource(if (st.kind == BgKind.PHOTO) R.string.bg_photos_running else if (st.audioOnly) R.string.bg_audio_running else R.string.bg_video_running), color = Color.White, fontWeight = FontWeight.SemiBold)
@@ -495,7 +526,7 @@ private fun BackgroundRunningPanel(c: CameraController, onCaptures: () -> Unit) 
             Spacer(Modifier.height(8.dp))
             Text(stringResource(R.string.bg_running_hint), color = Color.White.copy(alpha = .6f), fontSize = 13.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(18.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (st.canSnap) OutlinedButton(onClick = { BackgroundCaptureService.send(ctx, BackgroundCaptureService.ACTION_SNAP) }) {
                     Icon(Icons.Filled.PhotoCamera, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.take_photo))
                 }
@@ -589,14 +620,14 @@ private fun ModeStrip(c: CameraController) {
     val modes = c.modes
     val state = rememberLazyListState()
     LaunchedEffect(c.mode, modes.size) { val i = modes.indexOf(c.mode); if (i >= 0) state.animateScrollToItem(i, -300) }
-    LazyRow(Modifier.fillMaxWidth().height(40.dp), state = state, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+    LazyRow(Modifier.fillMaxWidth().heightIn(min = 48.dp), state = state, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically) {
         itemsIndexed(modes) { _, m ->
             val on = m == c.mode
             val label = stringResource(when (m) { Mode.NIGHT -> R.string.mode_night; Mode.PORTRAIT -> R.string.mode_portrait; Mode.NORMAL -> R.string.mode_normal; Mode.BACKGROUND -> R.string.mode_background; Mode.PRO -> R.string.mode_pro; Mode.QR -> R.string.mode_qr; Mode.SLOWMO -> R.string.mode_slowmo; Mode.TIMELAPSE -> R.string.mode_timelapse }).let { if (m == Mode.BACKGROUND) bgLabel ?: it else it }
             Text(label, color = if (on) Brand.accentOnDark else Color.White.copy(alpha = if (c.recording) .35f else .85f),
                 fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp,
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on && m == Mode.BACKGROUND) Color.White.copy(alpha = .12f) else Color.Transparent)
+                modifier = Modifier.minimumInteractiveComponentSize().clip(RoundedCornerShape(50)).background(if (on && m == Mode.BACKGROUND) Color.White.copy(alpha = .12f) else Color.Transparent)
                     .clickable(enabled = !c.recording) { view.tick(); c.selectMode(m) }.padding(horizontal = 12.dp, vertical = 6.dp)
                     .semantics { selected = on; role = Role.Tab })
         }
@@ -605,7 +636,7 @@ private fun ModeStrip(c: CameraController) {
             var open by remember { mutableStateOf(false) }
             Box {
                 Text(stringResource(R.string.mode_more), color = Color.White.copy(alpha = .85f), fontWeight = FontWeight.Medium, fontSize = 14.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).clickable { view.tick(); open = true }.padding(horizontal = 12.dp, vertical = 6.dp)
+                    modifier = Modifier.minimumInteractiveComponentSize().clip(RoundedCornerShape(50)).clickable { view.tick(); open = true }.padding(horizontal = 12.dp, vertical = 6.dp)
                         .semantics { role = Role.Button })
                 androidx.compose.material3.DropdownMenu(open, onDismissRequest = { open = false }) {
                     androidx.compose.material3.DropdownMenuItem(text = { Text(stringResource(R.string.mode_qr)) },
@@ -627,7 +658,7 @@ private fun CategorySwitch(c: CameraController) {
                 val bgc by animateColorAsState(if (on) Color.White else Color.Transparent, label = "cat")
                 Text(stringResource(if (cat == Category.PHOTO) R.string.photo else R.string.video),
                     color = if (on) Color.Black else Color.White.copy(alpha = .75f), fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(bgc).pointerInput(c.recording) {
+                    modifier = Modifier.minimumInteractiveComponentSize().clip(RoundedCornerShape(50)).background(bgc).pointerInput(c.recording) {
                         // Tap: switch. Hold for a second: open Background mode when it's hidden.
                         if (c.recording) return@pointerInput
                         awaitEachGesture {
