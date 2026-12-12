@@ -23,7 +23,8 @@ object Zoom {
     /** The lens buttons: the ultra-wide (if any), 1×, 2× and 5× (2× only on the front camera). */
     fun stops(min: Float, front: Boolean): List<Float> {
         val list = mutableListOf<Float>()
-        if (min < 0.95f) list += (min * 10).roundToInt() / 10f
+        // The real minimum (e.g. 0.56 on a Pixel), not a rounded one, so the widest button is truly the widest.
+        if (min < 0.95f) list += min
         list += 1f
         list += 2f
         if (!front) list += 5f
