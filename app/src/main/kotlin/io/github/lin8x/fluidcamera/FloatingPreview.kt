@@ -23,7 +23,8 @@ import kotlin.math.abs
 class FloatingPreview(private val context: Context, size: Overlay, video: Boolean) {
     private val wm = context.getSystemService(WindowManager::class.java)
     private val density = context.resources.displayMetrics.density
-    private val w = ((if (size == Overlay.SMALL) 120 else 72) * density).toInt()
+    // Always tiny: small enough to stay out of the way, big enough to see what the camera sees.
+    private val w = (72 * density).toInt()
     private val h = if (video) w * 16 / 9 else w * 4 / 3
     private val preview = PreviewView(context).apply {
         implementationMode = PreviewView.ImplementationMode.COMPATIBLE

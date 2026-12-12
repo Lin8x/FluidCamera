@@ -147,8 +147,10 @@ fun BackgroundSettingsScreen(initial: BgKind, onBack: () -> Unit, onCaptures: ()
         }
 
         Section(stringResource(R.string.bg_sec_running))
-        if (d.usesCamera) ChoiceRow(null, stringResource(R.string.bg_overlay), Overlay.entries.map { it to Surfaces.overlayLabel(ctx, it) }, d.overlay,
-            sub = if (d.overlay != Overlay.OFF && !Settings.canDrawOverlays(ctx)) stringResource(R.string.bg_overlay_needs) else null) {
+        if (d.usesCamera) SwitchRow(null, stringResource(R.string.bg_mini_preview),
+            if (d.overlay != Overlay.OFF && !Settings.canDrawOverlays(ctx)) stringResource(R.string.bg_overlay_needs) else stringResource(R.string.bg_mini_preview_sub),
+            d.overlay != Overlay.OFF) { on ->
+            val it = if (on) Overlay.TINY else Overlay.OFF
             save(d.copy(overlay = it))
             if (it != Overlay.OFF && !Settings.canDrawOverlays(ctx)) runCatching {
                 ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}")))

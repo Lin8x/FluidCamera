@@ -38,7 +38,7 @@ object Surfaces {
         VideoQuality.UHD -> R.string.q_uhd; VideoQuality.FHD -> R.string.q_fhd; VideoQuality.HD -> R.string.q_hd; VideoQuality.SD -> R.string.q_sd })
     fun micLabel(context: Context, on: Boolean) = context.getString(if (on) R.string.mic_on else R.string.mic_off)
     fun overlayLabel(context: Context, o: Overlay) = context.getString(when (o) {
-        Overlay.OFF -> R.string.preview_off; Overlay.TINY -> R.string.preview_tiny; Overlay.SMALL -> R.string.preview_small })
+        Overlay.OFF -> R.string.preview_off; Overlay.TINY, Overlay.SMALL -> R.string.preview_on })
     fun lightLabel(context: Context, l: Light) = context.getString(when (l) {
         Light.OFF -> R.string.no_light; Light.FLASH -> R.string.light_flash; Light.TORCH -> R.string.light_torch })
     fun intervalLabel(context: Context, s: Int) =
@@ -112,7 +112,7 @@ class CaptureWidget : AppWidgetProvider() {
                 }
                 "quality" -> d.copy(quality = Surfaces.next(listOf(VideoQuality.FHD, VideoQuality.UHD, VideoQuality.HD), d.quality))
                 "mic" -> d.copy(mic = !d.mic)
-                "overlay" -> d.copy(overlay = Surfaces.next(Overlay.entries, d.overlay))
+                "overlay" -> d.copy(overlay = if (d.overlay == Overlay.OFF) Overlay.TINY else Overlay.OFF)
                 "light" -> d.copy(light = Surfaces.next(Light.entries, d.light))
                 else -> d
             }

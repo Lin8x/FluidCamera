@@ -388,4 +388,7 @@
     <string name="set_enh_sharp_sub">Light sharpening, gentler in the dark so noise isn\'t sharpened</string>
     <string name="set_enh_keep">Keep the original too</string>
     <string name="set_enh_keep_sub">Saves the photo as taken next to the enhanced one</string>
+    <string name="bg_mini_preview">Mini preview</string>
+    <string name="bg_mini_preview_sub">A tiny live view over other apps. Drag it anywhere, tap it to open FluidCamera.</string>
+    <string name="preview_on">Preview on</string>
 </resources>

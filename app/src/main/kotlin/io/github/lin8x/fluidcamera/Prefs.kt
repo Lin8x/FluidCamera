@@ -278,7 +278,8 @@ class Prefs(context: Context) {
             stopBatteryPercent = sp.getInt(p + "stopBattery", d.stopBatteryPercent),
             stopFreeGb = sp.getInt(p + "stopFree", d.stopFreeGb),
             feedback = enumOf(p + "feedback", d.feedback),
-            overlay = enumOf(p + "overlay", d.overlay),
+            // One size now (tiny): an old "Small" setting counts as on.
+            overlay = enumOf(p + "overlay", d.overlay).let { if (it == Overlay.SMALL) Overlay.TINY else it },
         )
     }
 
