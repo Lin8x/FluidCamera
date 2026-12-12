@@ -235,7 +235,7 @@ private fun TopBar(c: CameraController, rot: Float, moreOpen: Boolean, onSetting
             TopIcon(if (c.torch) Icons.Filled.FlashlightOn else Icons.Filled.FlashlightOff,
                 stringResource(if (c.torch) R.string.torch_on else R.string.torch_off), rot, on = c.torch) { c.toggleTorch() }
         }
-        if (c.video && !c.background && c.dualSupported && !bgRunning) {
+        if (c.mode == Mode.NORMAL && !c.background && !bgRunning) {
             TopIcon(Icons.Filled.PictureInPicture, stringResource(if (c.dual) R.string.dual_on else R.string.dual_off), rot, on = c.dual, enabled = !c.recording) { c.toggleDual() }
         }
         if (c.video && !c.background) {
@@ -367,6 +367,21 @@ private fun Viewfinder(c: CameraController, bgRunning: Boolean, onBgSettings: ()
                 .size(64.dp).scale(s).border(1.5.dp, Color.White, CircleShape))
         }
         if (c.extraCrop > 1.01f && !c.background) MiniMap(c)
+        // Dual photo: the second camera's live view, where it will sit in the photo (top right, rounded).
+        if (c.dual && !c.video && !c.background && c.mode == Mode.NORMAL) {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val w = maxWidth * 0.3f
+                AndroidView(factory = { ctx ->
+                    PreviewView(ctx).apply {
+                        implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                        scaleType = PreviewView.ScaleType.FILL_CENTER
+                        c.pipView = this; c.rebind()
+                    }
+                }, onRelease = { if (c.pipView === it) c.pipView = null },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = maxWidth * 0.04f, end = maxWidth * 0.04f)
+                        .size(w, w * 4f / 3f).clip(RoundedCornerShape(w * 0.08f)).border(2.dp, Color.White, RoundedCornerShape(w * 0.08f)))
+            }
+        }
         // Notices: a small pill at the top, never over the controls.
         val notice = c.notice ?: c.cameraError
         if (notice != null) {

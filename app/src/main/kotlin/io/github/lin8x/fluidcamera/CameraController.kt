@@ -42,6 +42,8 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     private val prefs = Prefs.get(context)
     val rig = CameraRig(context)
     var previewView: PreviewView? = null
+    /** Dual photo: the small live window for the second camera. */
+    var pipView: PreviewView? = null
 
     var hasCameraPermission by mutableStateOf(granted(Manifest.permission.CAMERA))
     var category by mutableStateOf(if (prefs.lastCategory == "video") Category.VIDEO else Category.PHOTO)
@@ -58,6 +60,8 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     var quality by mutableStateOf(prefs.videoQuality)
     var mic by mutableStateOf(prefs.mic)
     var dual by mutableStateOf(false)
+    /** What dual camera settled on, for the notice ("FHD", "1.5 MP"). */
+    var dualNote by mutableStateOf("")
     var grid by mutableStateOf(prefs.grid)
     var recording by mutableStateOf(false)
     var recordStart by mutableLongStateOf(0L)
@@ -232,9 +236,12 @@ class CameraController(private val context: Context, private val owner: Lifecycl
                     analysisSize = if (mode == Mode.TIMELAPSE) android.util.Size(1920, 1080) else android.util.Size(1280, 720),
                     analysisRgba = mode == Mode.TIMELAPSE,
                     ratio = if (video) Ratio.R16_9 else ratio, quality = quality, extension = ext,
-                    dual = dual && v, targetRotation = intArrayOf(Surface.ROTATION_0, Surface.ROTATION_90, Surface.ROTATION_180, Surface.ROTATION_270)[deviceRotation],
+                    dual = dual && mode == Mode.NORMAL && !background, pipPreview = pipView?.surfaceProvider, targetRotation = intArrayOf(Surface.ROTATION_0, Surface.ROTATION_90, Surface.ROTATION_180, Surface.ROTATION_270)[deviceRotation],
                 ))
-                if (dual && !info.dual && v) { dual = false; notice = R.string.notice_dual_failed }
+                if (dual && mode == Mode.NORMAL && !background) {
+                    if (!info.dual) { dual = false; notice = if (dualSupported) R.string.notice_dual_failed else R.string.notice_dual_hardware }
+                    else rig.dualLowered?.let { dualNote = it; notice = if (v) R.string.notice_dual_video_lowered else R.string.notice_dual_photo_lowered }
+                }
                 if (!useFront) prefs.rearMinZoom = info.minZoom
                 proCaps = rig.pro
                 if (mode == Mode.SLOWMO && !rig.slowMoOn) notice = R.string.notice_slowmo_failed
@@ -286,7 +293,11 @@ class CameraController(private val context: Context, private val owner: Lifecycl
 
     fun toggleMic() { mic = !mic; prefs.mic = mic }
 
-    fun toggleDual() { dual = !dual; rebind() }
+    fun toggleDual() {
+        // Only phones whose cameras can run front and back together offer a camera pair; say so plainly otherwise.
+        if (!dualSupported) { notice = R.string.notice_dual_hardware; return }
+        dual = !dual; rebind()
+    }
 
     fun flip() {
         if (recording) return
@@ -301,7 +312,6 @@ class CameraController(private val context: Context, private val owner: Lifecycl
         category = c
         prefs.lastCategory = if (c == Category.VIDEO) "video" else "photo"
         if (mode.category != null && mode.category != c) mode = Mode.NORMAL
-        if (!video) dual = false
         rebind()
     }
 

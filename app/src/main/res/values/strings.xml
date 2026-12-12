@@ -45,7 +45,7 @@
     <string name="camera_busy">Another app is using the camera</string>
     <string name="notice_photo_failed">Couldn\'t save the photo</string>
     <string name="notice_video_failed">Couldn\'t record the video</string>
-    <string name="notice_dual_failed">Dual camera isn\'t available right now</string>
+    <string name="notice_dual_failed">Dual camera couldn\'t start just now. Try again in a moment</string>
     <string name="captures">Captures</string>
     <string name="zoom_value">Zoom %1$s</string>
 
@@ -74,7 +74,7 @@
     <string name="bg_sec_stopping">Stopping</string>
     <string name="bg_camera">Camera and zoom</string>
     <string name="bg_dual">Dual camera</string>
-    <string name="bg_dual_sub">Front camera in a small window, in the same video</string>
+    <string name="bg_dual_sub">The other camera in a small window, in the same video or photo</string>
     <string name="bg_quality">Quality</string>
     <string name="bg_photo_quality">Photo quality</string>
     <string name="photo_q_best">Best quality</string>
@@ -391,4 +391,7 @@
     <string name="bg_mini_preview">Mini preview</string>
     <string name="bg_mini_preview_sub">A tiny live view over other apps. Drag it anywhere, tap it to open FluidCamera.</string>
     <string name="preview_on">Preview on</string>
+    <string name="notice_dual_hardware">This phone\'s cameras can\'t run front and back at the same time</string>
+    <string name="notice_dual_video_lowered">Dual camera records at 1080p or lower: phones can\'t run two cameras in 4K at once</string>
+    <string name="notice_dual_photo_lowered">Dual photos are smaller (about 1.5 MP each): phones run two cameras at reduced size</string>
 </resources>

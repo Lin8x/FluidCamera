@@ -156,7 +156,7 @@ class BackgroundCaptureService : LifecycleService() {
             video = d.kind == BgKind.VIDEO,
             preview = overlay?.surfaceProvider,
             quality = d.quality,
-            dual = d.dual && d.kind == BgKind.VIDEO,
+            dual = d.dual,
             fastShutter = !d.highResPhotos,
         ))
         r.awaitOpen()

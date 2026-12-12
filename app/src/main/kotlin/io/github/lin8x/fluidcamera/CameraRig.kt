@@ -76,6 +76,8 @@ data class RigConfig(
     val pro: Boolean = false,
     /** Zero-shutter-lag photos; turned off only if this camera refuses them. */
     val zsl: Boolean = true,
+    /** Dual photo: the second camera's live view (the small window). */
+    val pipPreview: Preview.SurfaceProvider? = null,
     /** Photo size: false = the full sensor resolution, true = about 4 MP (smaller files). */
     val smallPhotos: Boolean = false,
     /** Slow motion: a high-speed video session (120 or 240 fps, played back slowed down). */
@@ -136,6 +138,10 @@ class CameraRig(private val context: Context) {
     private var recording: Recording? = null
     private var recordingFd: ParcelFileDescriptor? = null
     private var headless: ImageReader? = null
+    /** Dual photo: the second camera's ImageCapture (the small window's picture). */
+    private var imageCapture2: ImageCapture? = null
+    /** Dual camera ran at lower settings than asked (a short note for the user), or null. */
+    var dualLowered: String? = null; private set
     /** Only this rig's own use cases: the camera provider is shared by the whole app (screen and background service). */
     private var bound = listOf<UseCase>()
     private var config = RigConfig()
@@ -196,6 +202,10 @@ class CameraRig(private val context: Context) {
         if (cfg.dual && cfg.video) {
             runCatching { bindDual(p, owner, cfg) }.onSuccess { return it }
                 .onFailure { Log.w(TAG, "Dual camera didn't start", it) }
+        }
+        if (cfg.dual && !cfg.video && cfg.photo) {
+            runCatching { bindDualPhoto(p, owner, cfg) }.onSuccess { return it }
+                .onFailure { Log.w(TAG, "Dual photo didn't start", it) }
         }
         runCatching { return bindSingle(p, owner, cfg, photoInVideo = true) }
             .onFailure { Log.w(TAG, "Bind failed, trying without zero shutter lag", it) }
@@ -291,25 +301,103 @@ class CameraRig(private val context: Context) {
     }
     var slowMoFps = 0; private set
 
+    /**
+     * Dual video: both cameras in one recording, the second as picture-in-picture. Phones only promise two cameras
+     * at once at modest sizes, so this tries the chosen quality capped at 1080p, then 720p, then SD, and says
+     * what it settled on if that's lower than asked.
+     */
     private suspend fun bindDual(p: ProcessCameraProvider, owner: LifecycleOwner, cfg: RigConfig): RigInfo {
         val (back, front) = dualPair() ?: error("No camera pair")
-        val preview = Preview.Builder().build()
-        preview.surfaceProvider = cfg.preview ?: headlessSurface()
-        val vc = videoCaptureFor(cfg)
-        val group = UseCaseGroup.Builder().addUseCase(preview).addUseCase(vc).build()
-        val main = CompositionSettings.Builder().setAlpha(1f).setOffset(0f, 0f).setScale(1f, 1f).build()
-        val pip = CompositionSettings.Builder().setAlpha(1f).setOffset(2 / 3f - 0.1f, -2 / 3f + 0.1f)
-            .setScale(1 / 3f, 1 / 3f).setRoundedCornerRatio(0.1f).build()
-        val (first, second) = if (cfg.front) front to back else back to front
-        val cc = p.bindToLifecycle(listOf(
-            ConcurrentCamera.SingleCameraConfig(first, group, main, owner),
-            ConcurrentCamera.SingleCameraConfig(second, group, pip, owner),
-        ))
-        concurrent = cc
-        bound = listOf(preview, vc)
-        val cam = cc.cameras.first()
-        camera = cam; imageCapture = null; videoCapture = vc
-        return finishBind(cam, photoInVideo = false, dual = true)
+        val wanted = cfg.quality
+        val tries = listOf(VideoQuality.FHD, VideoQuality.HD, VideoQuality.SD).filter { it.ordinal >= maxOf(wanted.ordinal, VideoQuality.FHD.ordinal) }
+        var last: Throwable? = null
+        for (q in tries) {
+            try {
+                unbindInternal(p)
+                val preview = Preview.Builder().setResolutionSelector(dualRes(android.util.Size(1280, 720), AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)).build()
+                preview.surfaceProvider = cfg.preview ?: headlessSurface()
+                val vc = videoCaptureFor(cfg.copy(quality = q))
+                val group = UseCaseGroup.Builder().addUseCase(preview).addUseCase(vc).build()
+                val main = CompositionSettings.Builder().setAlpha(1f).setOffset(0f, 0f).setScale(1f, 1f).build()
+                val pip = CompositionSettings.Builder().setAlpha(1f).setOffset(2 / 3f - 0.1f, -2 / 3f + 0.1f)
+                    .setScale(1 / 3f, 1 / 3f).setRoundedCornerRatio(0.1f).build()
+                val (first, second) = if (cfg.front) front to back else back to front
+                val cc = p.bindToLifecycle(listOf(
+                    ConcurrentCamera.SingleCameraConfig(first, group, main, owner),
+                    ConcurrentCamera.SingleCameraConfig(second, group, pip, owner),
+                ))
+                concurrent = cc
+                bound = listOf(preview, vc)
+                val cam = cc.cameras.first()
+                camera = cam; imageCapture = null; videoCapture = vc
+                dualLowered = if (q.ordinal > wanted.ordinal) q.name else null
+                return finishBind(cam, photoInVideo = false, dual = true)
+            } catch (e: Exception) { last = e; Log.w(TAG, "Dual video at $q didn't start", e) }
+        }
+        throw last ?: IllegalStateException("Dual camera")
+    }
+
+    /**
+     * Dual photo: each camera gets its own preview and photo capture (at the sizes phones allow for two cameras at
+     * once); a press takes both and joins them into one photo, the second camera as an inset.
+     */
+    private suspend fun bindDualPhoto(p: ProcessCameraProvider, owner: LifecycleOwner, cfg: RigConfig): RigInfo {
+        val (back, front) = dualPair() ?: error("No camera pair")
+        var last: Throwable? = null
+        for (size in listOf(android.util.Size(1440, 1080), android.util.Size(1280, 960), android.util.Size(640, 480))) {
+            try {
+                unbindInternal(p)
+                val res = dualRes(size, AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+                fun ic() = ImageCapture.Builder().setResolutionSelector(res).setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                    .setJpegQuality(95).setTargetRotation(cfg.targetRotation).build()
+                val mainPreview = Preview.Builder().setResolutionSelector(res).build().also { it.surfaceProvider = cfg.preview ?: headlessSurface() }
+                val pipPreview = Preview.Builder().setResolutionSelector(res).build().also { it.surfaceProvider = cfg.pipPreview ?: headlessSurface() }
+                val ic1 = ic(); val ic2 = ic()
+                val (first, second) = if (cfg.front) front to back else back to front
+                val cc = p.bindToLifecycle(listOf(
+                    ConcurrentCamera.SingleCameraConfig(first, UseCaseGroup.Builder().addUseCase(mainPreview).addUseCase(ic1).build(), owner),
+                    ConcurrentCamera.SingleCameraConfig(second, UseCaseGroup.Builder().addUseCase(pipPreview).addUseCase(ic2).build(), owner),
+                ))
+                concurrent = cc
+                bound = listOf(mainPreview, pipPreview, ic1, ic2)
+                val cam = cc.cameras.first()
+                camera = cam; imageCapture = ic1; imageCapture2 = ic2; videoCapture = null
+                dualLowered = "${size.width * size.height / 1_000_000.0}".take(3) + " MP"
+                return finishBind(cam, photoInVideo = false, dual = true)
+            } catch (e: Exception) { last = e; Log.w(TAG, "Dual photo at $size didn't start", e) }
+        }
+        throw last ?: IllegalStateException("Dual photo")
+    }
+
+    private fun dualRes(max: android.util.Size, ratio: AspectRatioStrategy) = ResolutionSelector.Builder().setAspectRatioStrategy(ratio)
+        .setResolutionStrategy(ResolutionStrategy(max, ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build()
+
+    /** Both photos from a dual-photo press, joined into one (the second camera as a rounded inset, top right). */
+    private fun takeDualPhoto(ic1: ImageCapture, ic2: ImageCapture, tmp: File, saveTo: SaveTo, folderUri: String, stripDevice: Boolean, done: (Saved?) -> Unit) {
+        val tmp2 = File(tmp.parentFile, tmp.nameWithoutExtension + "-2.jpg")
+        val left = java.util.concurrent.atomic.AtomicInteger(2)
+        val failed = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun finishBoth() {
+            if (left.decrementAndGet() != 0) return
+            if (failed.get()) { tmp.delete(); tmp2.delete(); main.execute { done(null) }; return }
+            val saved = runCatching {
+                DualPhoto.join(tmp, tmp2)
+                tmp2.delete()
+                Media.finishPhoto(tmp, stripDevice, 1f, lowRam)
+                val now = System.currentTimeMillis()
+                val name = Media.name(video = false, now = now)
+                val dest = Media.create(app, saveTo, folderUri, name, video = false) ?: Media.create(app, SaveTo.GALLERY, "", name, video = false)!!
+                try { Media.copyInto(app, tmp, dest); Media.publish(app, dest) } catch (e: Exception) { Media.discard(app, dest); throw e }
+                Saved(dest, video = false, time = now)
+            }.onFailure { Log.w(TAG, "Saving the dual photo failed", it); tmp.delete(); tmp2.delete() }.getOrNull()
+            main.execute { done(saved) }
+        }
+        val cb = { _: Int -> object : ImageCapture.OnImageSavedCallback {
+            override fun onImageSaved(output: ImageCapture.OutputFileResults) { io.execute { finishBoth() } }
+            override fun onError(e: ImageCaptureException) { Log.w(TAG, "Dual photo half failed", e); failed.set(true); io.execute { finishBoth() } }
+        } }
+        ic1.takePicture(ImageCapture.OutputFileOptions.Builder(tmp).build(), main, cb(1))
+        ic2.takePicture(ImageCapture.OutputFileOptions.Builder(tmp2).build(), main, cb(2))
     }
 
     /** A preview surface nobody looks at, for dual camera without a visible preview. Frames are dropped at once. */
@@ -409,8 +497,8 @@ class CameraRig(private val context: Context) {
         else if (bound.isNotEmpty()) p.unbind(*bound.toTypedArray())
         session = null; slowMoOn = false; rawOn = false
         bound = emptyList()
-        camera = null; concurrent = null; imageCapture = null; videoCapture = null
-        headless = null
+        camera = null; concurrent = null; imageCapture = null; imageCapture2 = null; videoCapture = null
+        headless = null; dualLowered = null
     }
 
     fun unbind() {
@@ -466,6 +554,7 @@ class CameraRig(private val context: Context) {
         val crop = extraCrop
         val tmp = File(cache ?: app.cacheDir, "capture-${System.nanoTime()}.jpg")
         if (rawOn) { takeRawPair(ic, tmp, saveTo, folderUri, stripDevice, crop, done); return }
+        imageCapture2?.let { ic2 -> takeDualPhoto(ic, ic2, tmp, saveTo, folderUri, stripDevice, done); return }
         ic.takePicture(ImageCapture.OutputFileOptions.Builder(tmp).build(), io, object : ImageCapture.OnImageSavedCallback {
             override fun onImageSaved(output: ImageCapture.OutputFileResults) {
                 val saved = runCatching {

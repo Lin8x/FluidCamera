@@ -121,7 +121,7 @@ fun BackgroundSettingsScreen(initial: BgKind, onBack: () -> Unit, onCaptures: ()
         val video = kind == BgKind.VIDEO
         Section(stringResource(R.string.bg_sec_camera))
         Row2(null, stringResource(R.string.bg_camera), Surfaces.cameraLabel(ctx, d), onClick = { zoomDialog = true })
-        if (video && d.usesCamera && p.dualSupported) SwitchRow(null, stringResource(R.string.bg_dual), stringResource(R.string.bg_dual_sub), d.dual) { save(d.copy(dual = it)) }
+        if (d.usesCamera && p.dualSupported) SwitchRow(null, stringResource(R.string.bg_dual), stringResource(R.string.bg_dual_sub), d.dual) { save(d.copy(dual = it)) }
         if (video && d.usesCamera) ChoiceRow(null, stringResource(R.string.bg_quality), VideoQuality.entries.map { it to Surfaces.qualityLabel(ctx, it) }, d.quality) { save(d.copy(quality = it)) }
         if (!video) ChoiceRow(null, stringResource(R.string.bg_photo_quality), listOf(true to stringResource(R.string.photo_q_best), false to stringResource(R.string.photo_q_fast)), d.highResPhotos) { save(d.copy(highResPhotos = it)) }
         if (video && d.usesCamera) SwitchRow(null, stringResource(R.string.bg_mic), null, d.mic) { save(d.copy(mic = it)) }
