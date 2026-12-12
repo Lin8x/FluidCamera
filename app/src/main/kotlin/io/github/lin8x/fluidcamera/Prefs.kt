@@ -167,6 +167,22 @@ class Prefs(context: Context) {
     var smallPhotos: Boolean
         get() = sp.getBoolean("smallPhotos", false)
         set(v) = sp.edit { putBoolean("smallPhotos", v) }
+    // On-device enhancement
+    var enhance: Boolean
+        get() = sp.getBoolean("enhance", true)
+        set(v) = sp.edit { putBoolean("enhance", v) }
+    var enhanceLevels: Boolean
+        get() = sp.getBoolean("enhanceLevels", true)
+        set(v) = sp.edit { putBoolean("enhanceLevels", v) }
+    var enhanceLowLight: Boolean
+        get() = sp.getBoolean("enhanceLowLight", true)
+        set(v) = sp.edit { putBoolean("enhanceLowLight", v) }
+    var enhanceSharpen: Boolean
+        get() = sp.getBoolean("enhanceSharpen", true)
+        set(v) = sp.edit { putBoolean("enhanceSharpen", v) }
+    var enhanceKeepOriginal: Boolean
+        get() = sp.getBoolean("enhanceKeepOriginal", false)
+        set(v) = sp.edit { putBoolean("enhanceKeepOriginal", v) }
     var hdr: Boolean
         get() = sp.getBoolean("hdr", false)
         set(v) = sp.edit { putBoolean("hdr", v) }

@@ -461,7 +461,7 @@ class CameraRig(private val context: Context) {
      * Takes a photo, cleans it (location, device details, zoom crop) and saves it to [saveTo].
      * [done] runs on the main thread with the result, or null if it failed.
      */
-    fun takePhoto(saveTo: SaveTo, folderUri: String, stripDevice: Boolean, done: (Saved?) -> Unit) {
+    fun takePhoto(saveTo: SaveTo, folderUri: String, stripDevice: Boolean, enhance: Enhance.Options? = null, keepOriginal: Boolean = false, done: (Saved?) -> Unit) {
         val ic = imageCapture ?: return done(null)
         val crop = extraCrop
         val tmp = File(cache ?: app.cacheDir, "capture-${System.nanoTime()}.jpg")
@@ -472,6 +472,17 @@ class CameraRig(private val context: Context) {
                     Media.finishPhoto(tmp, stripDevice, crop, lowRam)
                     val now = System.currentTimeMillis()
                     val name = Media.name(video = false, now = now)
+                    // Enhancement happens here, on the save thread after the shot, so the shutter is never kept waiting.
+                    if (enhance != null) {
+                        if (keepOriginal) runCatching {
+                            val orig = File(tmp.parentFile, tmp.nameWithoutExtension + "-orig.jpg")
+                            tmp.copyTo(orig, overwrite = true)
+                            val oName = name.replace(".jpg", "_original.jpg")
+                            val od = Media.create(app, saveTo, folderUri, oName, video = false) ?: Media.create(app, SaveTo.GALLERY, "", oName, video = false)!!
+                            try { Media.copyInto(app, orig, od); Media.publish(app, od) } catch (e: Exception) { Media.discard(app, od); orig.delete() }
+                        }
+                        Enhance.apply(tmp, enhance, lowRam)
+                    }
                     val dest = Media.create(app, saveTo, folderUri, name, video = false)
                         ?: Media.create(app, SaveTo.GALLERY, "", name, video = false)!!
                     try { Media.copyInto(app, tmp, dest); Media.publish(app, dest) } catch (e: Exception) { Media.discard(app, dest); throw e }

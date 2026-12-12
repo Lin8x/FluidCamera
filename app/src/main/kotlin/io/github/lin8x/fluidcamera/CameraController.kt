@@ -400,7 +400,10 @@ class CameraController(private val context: Context, private val owner: Lifecycl
         shutterTick++
         playSound(MediaActionSound.SHUTTER_CLICK)
         busyShots++
-        rig.takePhoto(prefs.saveTo, prefs.folderUri, prefs.stripDevice) { saved ->
+        // On-device enhancement: normal photos only (Pro, Night, Portrait and HDR keep the camera's own result; bursts stay fast).
+        val enh = if (prefs.enhance && !bursting && !background && mode == Mode.NORMAL && !hdr && !rig.rawOn)
+            Enhance.Options(levels = prefs.enhanceLevels, lowLight = prefs.enhanceLowLight, sharpen = prefs.enhanceSharpen) else null
+        rig.takePhoto(prefs.saveTo, prefs.folderUri, prefs.stripDevice, enh, prefs.enhanceKeepOriginal) { saved ->
             busyShots--
             if (saved == null) notice = R.string.notice_photo_failed else gotSaved(saved)
         }

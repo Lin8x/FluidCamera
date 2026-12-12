@@ -377,4 +377,15 @@
     <string name="hdr_off">HDR off</string>
     <string name="size_full">Max MP</string>
     <string name="size_small">4 MP</string>
+    <string name="sec_enhance">Enhancement</string>
+    <string name="set_enhance">Enhance photos on the phone</string>
+    <string name="set_enhance_sub">After each Photo > Normal shot, in the background. Offline, nothing leaves the phone. Pro, Night, Portrait, HDR and bursts are left as taken.</string>
+    <string name="set_enh_levels">Auto levels</string>
+    <string name="set_enh_levels_sub">Sets true blacks and whites from the photo itself</string>
+    <string name="set_enh_low">Low light</string>
+    <string name="set_enh_low_sub">Brightens dark photos and lifts shadows</string>
+    <string name="set_enh_sharp">Detail</string>
+    <string name="set_enh_sharp_sub">Light sharpening, gentler in the dark so noise isn\'t sharpened</string>
+    <string name="set_enh_keep">Keep the original too</string>
+    <string name="set_enh_keep_sub">Saves the photo as taken next to the enhanced one</string>
 </resources>
