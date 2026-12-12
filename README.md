@@ -88,7 +88,7 @@ It runs on Android 10 and newer. It doesn't need Google Play Services.
 - Edit hands the photo to your editor app, with a default editor you choose in Settings
 
 **Updates and trust**
-- In-app updates from GitHub Releases: a daily check with random timing, notify or download-then-ask, stable or beta channel, checked against the release's SHA-256 and the official signing certificate, then installed through Android's installer
+- In-app updates from GitHub Releases, like FluidMessages: FluidCamera checks once a day when you open it (stable or beta), asks once per new version with what's new, downloads it with a progress bar, checks the download against the signed SHA256SUMS, GitHub's checksum and the official signing certificate, then Android asks you to confirm. It never interrupts a recording or background capture
 - Installed through F-Droid or Obtainium? It hands updates to that app instead
 - About shows whether your copy is signed with the official FluidCamera key
 

@@ -219,6 +219,17 @@ class Prefs(context: Context) {
     var lastCheck: Long
         get() = sp.getLong("lastCheck", 0)
         set(v) = sp.edit { putLong("lastCheck", v) }
+    /** Check GitHub once a day when FluidCamera opens (an old "Manual" interval setting means off). */
+    var autoUpdateCheck: Boolean
+        get() = sp.getBoolean("autoUpdateCheck", sp.getString("updateInterval", null) != UpdateInterval.MANUAL.name)
+        set(v) = sp.edit { putBoolean("autoUpdateCheck", v) }
+    var nextUpdateCheck: Long
+        get() = sp.getLong("nextUpdateCheck", 0)
+        set(v) = sp.edit { putLong("nextUpdateCheck", v) }
+    /** The last version the update dialog was shown for, so it asks only once per version. */
+    var lastUpdatePrompt: String
+        get() = sp.getString("lastUpdatePrompt", "") ?: ""
+        set(v) = sp.edit { putString("lastUpdatePrompt", v) }
     var lastSeenVersion: String
         get() = sp.getString("lastSeenVersion", "") ?: ""
         set(v) = sp.edit { putString("lastSeenVersion", v) }

@@ -137,6 +137,8 @@ class MainActivity : ComponentActivity() {
                     is Screen.Unlock -> LockGate(s.area, onBack = ::pop) { LaunchedEffect(Unit) { pop() } }
                 }
             }
+            // The update dialog: over the camera, Settings or About, never during a recording or on a locked screen.
+            if (!camera.recording && (screen == Screen.Camera || screen == Screen.Settings || screen == Screen.About)) io.github.lin8x.fluidcamera.ui.UpdateDialog()
             // The camera runs only while its screen shows: Settings, Review and the rest release it.
             LaunchedEffect(screen == Screen.Camera) { if (screen != Screen.Camera) { camera.rig.unbind(); camera.bound = false; camera.torch = false } }
             val bg by BgState.status.collectAsState()
@@ -204,7 +206,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onResume() { super.onResume(); camera.onResume() }
+    override fun onResume() {
+        super.onResume(); camera.onResume()
+        UpdateFlow.resume(this)
+        // Like FluidMessages: check when the app opens (at most once a day), never during a recording or background capture.
+        if (stack.last() == Screen.Camera && !camera.recording && !BgState.running) UpdateFlow.autoCheck(this)
+    }
     override fun onPause() { camera.onPause(); super.onPause() }
     override fun onDestroy() { camera.close(); super.onDestroy() }
 

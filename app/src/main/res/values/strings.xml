@@ -353,4 +353,24 @@
     <string name="bg_open_hold">Hold Photo or Video for a second</string>
     <string name="bg_open_pattern">Tap Photo, Video, Photo</string>
     <string name="bg_open_widget">Only from the widget or quick tiles</string>
+    <string name="version_build">Version %1$s · Build %2$d</string>
+    <string name="sec_app_updates">App updates</string>
+    <string name="src_open_sub">Tap to open it</string>
+    <string name="upd_auto">Check automatically</string>
+    <string name="upd_auto_sub">Checks GitHub once a day when you open FluidCamera</string>
+    <string name="upd_update_to">Update to %1$s</string>
+    <string name="upd_title">Update available</string>
+    <string name="upd_title_getting">Getting FluidCamera %1$s</string>
+    <string name="upd_body">FluidCamera %1$s is available on GitHub.</string>
+    <string name="upd_confirm_note">FluidCamera checks the download is genuine first. Then Android asks you to confirm the update.</string>
+    <string name="upd_progress">%1$s of %2$s</string>
+    <string name="upd_verifying">Checking the download is genuine…</string>
+    <string name="upd_ready">Verified. Android will now ask you to confirm the update.</string>
+    <string name="upd_update">Update</string>
+    <string name="upd_install">Install</string>
+    <string name="upd_try_again">Try again</string>
+    <string name="upd_later">Later</string>
+    <string name="upd_hide">Hide</string>
+    <string name="update_install_failed">Android\'s installer couldn\'t be opened. Try again.</string>
+    <string name="verify_not_newer">The download isn\'t a newer version, so it wasn\'t installed.</string>
 </resources>

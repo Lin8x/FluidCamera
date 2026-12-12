@@ -84,6 +84,7 @@ import io.github.lin8x.fluidcamera.SigningKey
 import io.github.lin8x.fluidcamera.Source
 import io.github.lin8x.fluidcamera.UpdateInterval
 import io.github.lin8x.fluidcamera.Updates
+import io.github.lin8x.fluidcamera.UpdateFlow
 import io.github.lin8x.fluidcamera.VolumeAction
 import kotlinx.coroutines.launch
 import java.io.File
@@ -211,80 +212,53 @@ fun AboutScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
     val p = remember { Prefs.get(ctx) }
     val scope = rememberCoroutineScope()
-    var st by remember { mutableStateOf<UpState>(UpState.Idle) }
     var tick by remember { mutableIntStateOf(0) }
     val source = remember { Updates.source(ctx) }
     val cert = remember { SigningKey.installed(ctx) }
     val official = SigningKey.isOfficial(cert)
-    fun check() {
-        st = UpState.Checking
-        scope.launch {
-            st = runCatching { Updates.check(ctx) }.fold({ if (it == null) UpState.UpToDate else UpState.Found(it) }, { UpState.Failed(R.string.update_check_failed) })
-            tick++
-        }
-    }
-    fun update(r: Release) {
-        if (source != Source.GITHUB) { Updates.handOff(ctx, source); return }
-        if (io.github.lin8x.fluidcamera.BgState.running) { st = UpState.Failed(R.string.update_stop_bg_first); return }
-        if (!Updates.canInstall(ctx)) {
-            ctx.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}")))
-            return
-        }
-        st = UpState.Downloading(r, 0f)
-        scope.launch {
-            val cached = File(ctx.cacheDir, "updates/${r.apkName}")
-            runCatching {
-                if (cached.exists()) runCatching { Updates.download(ctx, r) { } }.getOrThrow() else Updates.download(ctx, r) { f -> st = UpState.Downloading(r, f) }
-            }.onSuccess { Updates.install(ctx, it); st = UpState.Found(r) }
-             .onFailure { e -> st = UpState.Failed((e as? Updates.UpdateException)?.why ?: R.string.update_download_failed) }
-        }
-    }
+    val activity = ctx as? android.app.Activity
     Page(stringResource(R.string.about_updates), onBack) {
         androidx.compose.runtime.key(tick) {
             Card {
-                Text(stringResource(R.string.app_name) + " " + BuildConfig.VERSION_NAME, style = MaterialTheme.typography.titleLarge)
-                Spacer(Modifier.height(4.dp))
+                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.version_build, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Section(stringResource(R.string.sec_app_updates))
+            val managed = BuildConfig.FDROID || source != Source.GITHUB
+            if (managed) {
+                Row2(Icons.Filled.Update, stringResource(when (source) {
+                    Source.FDROID -> R.string.src_fdroid; Source.OBTAINIUM -> R.string.src_obtainium; else -> R.string.src_other
+                }), stringResource(R.string.src_open_sub), onClick = { Updates.handOff(ctx, source) })
+            } else {
+                SwitchRow(Icons.Filled.Update, stringResource(R.string.upd_auto), stringResource(R.string.upd_auto_sub), p.autoUpdateCheck) { p.autoUpdateCheck = it; tick++ }
+                ChoiceRow(Icons.Filled.Science, stringResource(R.string.set_channel), listOf(false to stringResource(R.string.stable),
+                    true to stringResource(R.string.beta)), p.beta) { p.beta = it; p.nextUpdateCheck = 0; tick++ }
+                val phase = UpdateFlow.phase
+                val found = UpdateFlow.release
                 val last = p.lastCheck
-                Text(when (val s = st) {
-                    UpState.Checking -> stringResource(R.string.checking)
-                    UpState.UpToDate -> stringResource(R.string.up_to_date)
-                    is UpState.Found -> stringResource(R.string.update_available, s.r.version)
-                    is UpState.Downloading -> stringResource(R.string.downloading, s.r.version)
-                    is UpState.Failed -> stringResource(s.msg)
-                    UpState.Idle -> if (last == 0L) stringResource(R.string.never_checked) else stringResource(R.string.last_checked, DateUtils.getRelativeTimeSpanString(last).toString())
-                }, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(stringResource(when (source) {
-                    Source.GITHUB -> R.string.src_github; Source.FDROID -> R.string.src_fdroid; Source.OBTAINIUM -> R.string.src_obtainium; Source.OTHER_STORE -> R.string.src_other
-                }), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-                (st as? UpState.Found)?.let { f ->
-                    Spacer(Modifier.height(10.dp))
-                    Text(stringResource(R.string.whats_new), fontWeight = FontWeight.SemiBold)
-                    Text(f.r.notes.lines().filter { it.isNotBlank() }.take(14).joinToString("\n").ifBlank { "—" }, fontSize = 14.sp)
+                Text(when {
+                    phase is UpdateFlow.Phase.Checking -> stringResource(R.string.checking)
+                    phase is UpdateFlow.Phase.Downloading -> stringResource(R.string.downloading, found?.version ?: "")
+                    phase is UpdateFlow.Phase.Verifying -> stringResource(R.string.upd_verifying)
+                    phase is UpdateFlow.Phase.Failed -> stringResource(phase.msg)
+                    found != null -> stringResource(R.string.update_available, found.version)
+                    phase is UpdateFlow.Phase.UpToDate -> stringResource(R.string.up_to_date)
+                    last == 0L -> stringResource(R.string.never_checked)
+                    else -> stringResource(R.string.last_checked, DateUtils.getRelativeTimeSpanString(last).toString())
+                }, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+                (phase as? UpdateFlow.Phase.Downloading)?.let {
+                    LinearProgressIndicator(progress = { it.done.toFloat() / it.total }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
                 }
-                (st as? UpState.Downloading)?.let { LinearProgressIndicator(progress = { it.p }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) }
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val s = st
-                    if (s is UpState.Found) Button(onClick = { update(s.r) }) {
-                        Icon(Icons.Filled.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.update_now))
-                    } else OutlinedButton(onClick = { check() }, enabled = s !is UpState.Checking && s !is UpState.Downloading) { Text(stringResource(R.string.check_updates)) }
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (found != null) Button(onClick = { UpdateFlow.open() }, enabled = !UpdateFlow.busy) {
+                        Icon(Icons.Filled.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.upd_update_to, found.version))
+                    }
+                    OutlinedButton(onClick = { UpdateFlow.checkNow(ctx) }, enabled = !UpdateFlow.busy) { Text(stringResource(R.string.check_updates)) }
                 }
             }
             Note(if (official) Icons.Filled.Verified else Icons.Filled.Warning,
                 stringResource(if (official) R.string.sig_official else if (source == Source.FDROID) R.string.sig_fdroid else R.string.sig_not_official) +
                     "\n" + stringResource(R.string.sig_cert) + "\n" + SigningKey.colons(cert).chunked(48).joinToString("\n"))
-
-            if (!BuildConfig.FDROID) {
-                Section(stringResource(R.string.sec_auto_updates))
-                ChoiceRow(Icons.Filled.Update, stringResource(R.string.set_check), listOf(UpdateInterval.DAILY to stringResource(R.string.daily),
-                    UpdateInterval.WEEKLY to stringResource(R.string.weekly), UpdateInterval.MANUAL to stringResource(R.string.manual)), p.updateInterval) {
-                    p.updateInterval = it; Updates.schedule(ctx); tick++
-                }
-                ChoiceRow(Icons.Filled.Notifications, stringResource(R.string.set_when_found), listOf(false to stringResource(R.string.notify_me),
-                    true to stringResource(R.string.download_then_ask)), p.autoDownload) { p.autoDownload = it; tick++ }
-                ChoiceRow(Icons.Filled.Science, stringResource(R.string.set_channel), listOf(false to stringResource(R.string.stable),
-                    true to stringResource(R.string.beta)), p.beta) { p.beta = it; tick++ }
-            }
 
             Section(stringResource(R.string.sec_project))
             Row2(Icons.Filled.Code, stringResource(R.string.source_code), "github.com/${BuildConfig.REPO}", onClick = {

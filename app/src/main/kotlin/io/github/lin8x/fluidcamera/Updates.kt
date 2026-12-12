@@ -59,7 +59,9 @@ object SigningKey {
 /** How this copy was installed, which decides how it updates. */
 enum class Source { GITHUB, FDROID, OBTAINIUM, OTHER_STORE }
 
-data class Release(val version: String, val notes: String, val prerelease: Boolean, val apkUrl: String, val apkName: String, val sumsUrl: String, val page: String)
+data class Release(val version: String, val notes: String, val prerelease: Boolean, val apkUrl: String, val apkName: String, val sumsUrl: String, val page: String,
+    /** Exact size GitHub lists for the APK, and GitHub's own SHA-256 of it when it gives one ("" otherwise). */
+    val size: Long = -1, val digest: String = "")
 
 /**
  * In-app updates from GitHub Releases: check (daily with jitter by default), download the APK for this phone's
@@ -68,6 +70,11 @@ data class Release(val version: String, val notes: String, val prerelease: Boole
  */
 object Updates {
     private const val API = "https://api.github.com/repos/" + BuildConfig.REPO
+    private const val MAX_APK = 200L * 1024 * 1024
+    private val ASSET_HOSTS = setOf("github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com")
+
+    /** F-Droid, Obtainium and app stores deliver updates themselves, so the app doesn't check (like FluidMessages). */
+    fun managed(context: Context) = source(context) != Source.GITHUB
     const val CHANNEL = "updates"
 
     fun source(context: Context): Source {
@@ -105,10 +112,20 @@ object Updates {
     fun parse(json: JSONObject, abis: List<String>): Release? {
         if (json.optBoolean("draft")) return null
         val assets = json.optJSONArray("assets") ?: JSONArray()
-        val urls = (0 until assets.length()).associate { assets.getJSONObject(it).let { a -> a.getString("name") to a.getString("browser_download_url") } }
-        val apk = pickApk(urls.keys.toList(), abis) ?: return null
-        val sums = urls["SHA256SUMS"] ?: return null
-        return Release(json.getString("tag_name").removePrefix("v"), json.optString("body"), json.optBoolean("prerelease"), urls[apk]!!, apk, sums, json.optString("html_url"))
+        val byName = (0 until assets.length()).associate { assets.getJSONObject(it).let { a -> a.getString("name") to a } }
+        val tag = json.getString("tag_name")
+        // Only files on this repository's own release page, over HTTPS, at a sensible size.
+        fun url(name: String) = byName[name]?.optString("browser_download_url")?.takeIf {
+            runCatching { URL(it) }.getOrNull()?.let { u -> u.protocol == "https" && u.host == "github.com" && u.query == null &&
+                u.path.equals("/${BuildConfig.REPO}/releases/download/$tag/$name", ignoreCase = true) } == true
+        }
+        val apk = pickApk(byName.keys.toList(), abis) ?: return null
+        val apkUrl = url(apk) ?: return null
+        val sums = url("SHA256SUMS") ?: return null
+        val size = byName[apk]!!.optLong("size", -1)
+        if (size < 1 || size > MAX_APK) return null
+        val digest = byName[apk]!!.optString("digest", "").removePrefix("sha256:").lowercase(Locale.ROOT).takeIf { it.matches(Regex("[0-9a-f]{64}")) } ?: ""
+        return Release(tag.removePrefix("v"), json.optString("body"), json.optBoolean("prerelease"), apkUrl, apk, sums, json.optString("html_url"), size, digest)
     }
 
     private fun get(url: String): String {
@@ -156,26 +173,55 @@ object Updates {
         val (pkg, cert) = SigningKey.ofApk(context, apk)
         if (pkg != context.packageName) return Check.Failed(R.string.verify_bad_package)
         if (!SigningKey.isOfficial(cert) || cert != SigningKey.installed(context)) return Check.Failed(R.string.verify_bad_cert)
+        val newer = runCatching {
+            val pm = context.packageManager
+            pm.getPackageArchiveInfo(apk.path, 0)!!.longVersionCode > pm.getPackageInfo(context.packageName, 0).longVersionCode
+        }.getOrDefault(false)
+        if (!newer) return Check.Failed(R.string.verify_not_newer)
         return Check.Ok
     }
 
-    /** Downloads and verifies [r]. Returns the APK, or throws with a reason. */
-    suspend fun download(context: Context, r: Release, progress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
+    /**
+     * Downloads and verifies [r]. Returns the APK, or throws with a reason. [progress] gets bytes done and the total.
+     * Checks, in order: GitHub hosts only (redirects too), the exact size GitHub lists, GitHub's own SHA-256 when it
+     * gives one, the SHA-256 in the signed SHA256SUMS, then the package name, a newer version and the official
+     * signing certificate (the same one this copy has).
+     */
+    suspend fun download(context: Context, r: Release, progress: (Long, Long) -> Unit): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "updates").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
         val sums = get(r.sumsUrl)
         val out = File(dir, r.apkName)
-        val c = URL(r.apkUrl).openConnection() as HttpURLConnection
-        c.connectTimeout = 15_000; c.readTimeout = 60_000
-        c.setRequestProperty("User-Agent", "FluidCamera-updater")
-        try {
-            if (c.responseCode != 200) error("HTTP ${c.responseCode}")
-            val total = c.contentLengthLong.coerceAtLeast(1)
-            var done = 0L
-            c.inputStream.use { inp -> out.outputStream().use { o ->
-                val buf = ByteArray(1 shl 16)
-                while (true) { val n = inp.read(buf); if (n < 0) break; o.write(buf, 0, n); done += n; progress(done.toFloat() / total) }
-            } }
-        } finally { c.disconnect() }
+        var url = URL(r.apkUrl)
+        var got = false
+        for (hop in 0..4) {
+            if (url.protocol != "https" || url.host.lowercase(Locale.ROOT) !in ASSET_HOSTS || url.userInfo != null) throw UpdateException(R.string.update_download_failed)
+            val c = url.openConnection() as HttpURLConnection
+            c.instanceFollowRedirects = false
+            c.connectTimeout = 15_000; c.readTimeout = 60_000
+            c.setRequestProperty("User-Agent", "FluidCamera-updater") // no device or personal data
+            try {
+                val code = c.responseCode
+                if (code in listOf(301, 302, 303, 307, 308)) { url = URL(url, c.getHeaderField("Location") ?: throw UpdateException(R.string.update_download_failed)); continue }
+                if (code != 200) error("HTTP $code")
+                val total = if (r.size > 0) r.size else c.contentLengthLong.coerceAtLeast(1)
+                val md = MessageDigest.getInstance("SHA-256")
+                var done = 0L
+                c.inputStream.use { inp -> out.outputStream().use { o ->
+                    val buf = ByteArray(1 shl 16)
+                    while (true) {
+                        val n = inp.read(buf); if (n < 0) break
+                        done += n
+                        if (r.size > 0 && done > r.size) throw UpdateException(R.string.update_download_failed)
+                        md.update(buf, 0, n); o.write(buf, 0, n); progress(done, total)
+                    }
+                } }
+                if (r.size > 0 && done != r.size) throw UpdateException(R.string.update_download_failed)
+                if (r.digest.isNotEmpty() && md.digest().joinToString("") { "%02x".format(it) } != r.digest) { out.delete(); throw UpdateException(R.string.verify_bad_sum) }
+                got = true
+            } finally { c.disconnect() }
+            break
+        }
+        if (!got) { out.delete(); throw UpdateException(R.string.update_download_failed) }
         when (val v = verify(context, out, sumFor(sums, r.apkName))) {
             is Check.Failed -> { out.delete(); throw UpdateException(v.why) }
             Check.Ok -> out
@@ -189,7 +235,8 @@ object Updates {
         val pi = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(context.packageName)
-            if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            // Always Android's own "Update this app?" screen, so an update never happens without you seeing it.
+            if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
             if (Build.VERSION.SDK_INT >= 34) setPackageSource(PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE)
         }
         val id = pi.createSession(params)
@@ -214,8 +261,16 @@ object Updates {
         runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
-    /** Schedules the automatic check: daily or weekly, with random jitter, only on a network. */
+    /**
+     * Checks now happen in the app when you open it (see [UpdateFlow]), like FluidMessages, so the old background
+     * check and its notifications are switched off.
+     */
     fun schedule(context: Context) {
+        WorkManager.getInstance(context).cancelUniqueWork("update-check")
+    }
+
+    @Suppress("unused")
+    private fun scheduleBackground(context: Context) {
         val wm = WorkManager.getInstance(context)
         val p = Prefs.get(context)
         if (p.updateInterval == UpdateInterval.MANUAL || BuildConfig.FDROID) { wm.cancelUniqueWork("update-check"); return }
@@ -238,8 +293,12 @@ object Updates {
     }
 }
 
+/** Kept so a check scheduled by an older version ends quietly; it does nothing now. */
 class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result {
+    override suspend fun doWork(): Result = Result.success()
+
+    @Suppress("unused")
+    private suspend fun oldWork(): Result {
         val ctx = applicationContext
         val src = Updates.source(ctx)
         if (src == Source.FDROID || src == Source.OTHER_STORE) return Result.success()
@@ -248,7 +307,7 @@ class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         if (p.lastSeenVersion == r.version) return Result.success() // told once is enough
         p.lastSeenVersion = r.version
         if (src == Source.GITHUB && p.autoDownload) {
-            runCatching { Updates.download(ctx, r) {} }.onSuccess {
+            runCatching { Updates.download(ctx, r) { _, _ -> } }.onSuccess {
                 Updates.notify(ctx, ctx.getString(R.string.update_ready_title, r.version), ctx.getString(R.string.update_ready_text))
                 return Result.success()
             }
