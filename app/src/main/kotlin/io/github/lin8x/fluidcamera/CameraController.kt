@@ -83,11 +83,15 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     var hdr by mutableStateOf(prefs.hdr)
     var hasHdr by mutableStateOf(false)
     var smallPhotos by mutableStateOf(prefs.smallPhotos)
+    /** QR codes are read in Photo > Normal too. */
+    var qrInPhoto by mutableStateOf(prefs.qrInPhoto)
     /** The photo frame ("" = none). Shown live and drawn into the saved photo. */
     var frame by mutableStateOf(prefs.frameId.let { if (FrameArt.isBuiltIn(it) || (FrameArt.isMine(it) && FrameArt.fileOf(context, it).exists())) it else "" })
     /** Frames work in the photo modes; not in video, Background or the QR scanner. */
     val frameAllowed get() = !video && !background && mode in setOf(Mode.NORMAL, Mode.NIGHT, Mode.PORTRAIT, Mode.PRO)
-    val qr = QrScanner()
+    val qr = QrScanner { busyShots > 0 || bursting }
+    /** Photo > Normal shows a small pill for a found code; tapping it opens the full card. */
+    var qrExpanded by mutableStateOf(false)
     val timelapse = Timelapse()
     var timelapseMs by mutableStateOf(prefs.timelapseMs)
     var hasFront by mutableStateOf(true)
@@ -188,6 +192,7 @@ class CameraController(private val context: Context, private val owner: Lifecycl
         // Background defaults changed anywhere (Background settings, widget, tiles): show them now, no restart needed.
         owner.lifecycleScope.launch {
             prefs.changes.collect { key ->
+                if (key == "qrInPhoto" && qrInPhoto != prefs.qrInPhoto) { changeQrInPhoto(prefs.qrInPhoto); return@collect }
                 if (!key.startsWith("bg.")) return@collect
                 bgVersion++
                 if (!background || BgState.running || !bound) return@collect
@@ -238,7 +243,13 @@ class CameraController(private val context: Context, private val owner: Lifecycl
                     front = useFront, photo = mode != Mode.QR && mode != Mode.TIMELAPSE, video = v && mode != Mode.TIMELAPSE, preview = pv.surfaceProvider,
                     pro = mode == Mode.PRO, raw = raw && !background && (mode == Mode.PRO || (mode == Mode.NORMAL && !hdr)), slowMo = mode == Mode.SLOWMO && v,
                     smallPhotos = smallPhotos,
-                    analyzer = when (mode) { Mode.QR -> qr.analyzer; Mode.TIMELAPSE -> if (v) timelapse.analyzer else null; else -> null },
+                    analyzer = when (mode) {
+                        Mode.QR -> qr.analyzer
+                        Mode.TIMELAPSE -> if (v) timelapse.analyzer else null
+                        // Photo > Normal also reads QR codes (switch in the top bar), unless HDR or dual camera needs the camera.
+                        Mode.NORMAL -> if (!v && !background && qrInPhoto && !hdr && !dual) qr.analyzer else null
+                        else -> null
+                    },
                     analysisSize = if (mode == Mode.TIMELAPSE) android.util.Size(1920, 1080) else android.util.Size(1280, 720),
                     analysisRgba = mode == Mode.TIMELAPSE,
                     ratio = if (video) Ratio.R16_9 else ratio, quality = quality, extension = ext,
@@ -341,6 +352,8 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     fun pickFrame(id: String) { frame = id; prefs.frameId = id }
     /** The Frames sheet is open. */
     var showFrames by mutableStateOf(false)
+    fun toggleQrInPhoto() { changeQrInPhoto(!qrInPhoto) }
+    fun changeQrInPhoto(on: Boolean) { qrInPhoto = on; prefs.qrInPhoto = on; qr.reset(); qrExpanded = false; rebind() }
     fun toggleSize() { smallPhotos = !smallPhotos; prefs.smallPhotos = smallPhotos; rebind() }
     fun toggleHdr() { hdr = !hdr; prefs.hdr = hdr; rebind() }
     fun toggleRaw() { raw = !raw; prefs.proRaw = raw; rebind() }

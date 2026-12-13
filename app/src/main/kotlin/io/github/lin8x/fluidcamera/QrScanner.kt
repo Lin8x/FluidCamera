@@ -24,7 +24,7 @@ data class Scanned(val text: String, val format: BarcodeFormat)
  * It never stops: while a code is shown it keeps looking, and a different code replaces it once it's been seen
  * a few times in a row (so two codes in view don't flicker back and forth).
  */
-class QrScanner {
+class QrScanner(private val busy: () -> Boolean = { false }) {
     var result by mutableStateOf<Scanned?>(null); private set
     /** The code on the card, and the one that may replace it with how many reads in a row it has. */
     @Volatile private var shown: String? = null
@@ -46,7 +46,8 @@ class QrScanner {
     val analyzer = ImageAnalysis.Analyzer { img ->
         try {
             val now = SystemClock.elapsedRealtime()
-            if (now - last < 120) return@Analyzer
+            // Never in the way of a photo: no reading while one is being taken.
+            if (now - last < 120 || busy()) return@Analyzer
             last = now
             val plane = img.planes[0]
             val w = img.width; val h = img.height

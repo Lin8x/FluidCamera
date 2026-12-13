@@ -178,7 +178,7 @@ fun CameraScreen(
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(WindowInsets.safeDrawing)) {
         val sw = maxWidth; val sh = maxHeight
         // Small phones, split screen and big text: fewer icons up top, tighter spacing below.
-        val narrow = sw < 360.dp
+        val narrow = sw < 400.dp
         val short = sh < 600.dp
         val r = if (c.video) 9f / 16f else c.ratio.w.toFloat() / c.ratio.h
         var fw = sw; var fh = sw / r
@@ -206,6 +206,9 @@ fun CameraScreen(
                 if (!c.hasCameraPermission) PermissionPanel(onAllowCamera)
                 else if (bg != null) BackgroundRunningPanel(c, onBgCaptures)
                 else if (c.mode == Mode.QR) Box(Modifier.align(Alignment.BottomCenter)) { QrCard(c) }
+                // Photo > Normal: the card only appears when a code is found.
+                else if (c.mode == Mode.NORMAL && !c.video && c.qrInPhoto && c.qr.result != null)
+                    Box(Modifier.align(Alignment.BottomCenter)) { if (c.qrExpanded) QrCard(c) else QrPill(c) }
             }
             Column(Modifier.background(shade)) {
                 if (c.mode == Mode.PRO && c.bound && bg == null && c.hasCameraPermission) ProPanel(c)
@@ -235,7 +238,7 @@ fun CameraScreen(
 }
 
 /**
- * The top bar. On narrow screens (under 360 dp: small phones, split screen) it keeps only Settings, flash and the
+ * The top bar. On narrow screens (under 400 dp: small and mid-size phones, split screen) it keeps only Settings, flash and the
  * expand arrow, and everything else moves into the expand row, which scrolls sideways, so nothing is ever clipped.
  */
 @Composable
@@ -262,6 +265,9 @@ private fun QuickToggles(c: CameraController, rot: Float) {
     val bgRunning = BgState.running
     if (c.frameAllowed) {
         TopIcon(Icons.Filled.FilterFrames, stringResource(R.string.frame_button, if (c.frame.isEmpty()) stringResource(R.string.frame_none) else ""), rot, on = c.frame.isNotEmpty()) { c.showFrames = true }
+    }
+    if (!c.video && !c.background && c.mode == Mode.NORMAL) {
+        TopIcon(Icons.Filled.QrCodeScanner, stringResource(if (c.qrInPhoto) R.string.qr_in_photo_on else R.string.qr_in_photo_off), rot, on = c.qrInPhoto) { c.toggleQrInPhoto() }
     }
     if (!c.video && !c.background && c.mode == Mode.NORMAL && c.hasHdr) {
         TopIcon(if (c.hdr) Icons.Filled.HdrOn else Icons.Filled.HdrOff, stringResource(if (c.hdr) R.string.hdr_on else R.string.hdr_off), rot, on = c.hdr) { c.toggleHdr() }

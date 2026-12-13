@@ -8,6 +8,9 @@ import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +21,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -150,7 +156,7 @@ fun QrCard(c: CameraController) {
                 c.qr.dismiss()
                 runCatching { ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, s.text), null)) }
             }) { Text(stringResource(R.string.qr_share)) }
-            TextButton(onClick = { c.qr.dismiss() }) { Text(stringResource(R.string.qr_dismiss)) }
+            TextButton(onClick = { c.qr.dismiss(); c.qrExpanded = false }) { Text(stringResource(R.string.qr_dismiss)) }
         }
     }
 }
@@ -175,5 +181,24 @@ fun SlowMoLabel(c: CameraController) {
     val fps = c.rig.slowMoFps
     if (c.rig.slowMoOn && fps > 0) Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.Center) {
         ProChip(stringResource(R.string.slowmo_fps, fps, fps / 30), true) {}
+    }
+}
+
+/** Photo > Normal: a found code as a small pill (it never covers the shutter or zoom). Tap it for the full card. */
+@Composable
+fun QrPill(c: CameraController) {
+    val s = c.qr.result ?: return
+    val ctx = LocalContext.current
+    val uri = runCatching { Uri.parse(s.text.trim()) }.getOrNull()
+    val link = uri?.scheme?.lowercase() in setOf("http", "https", "mailto", "tel", "geo", "sms", "smsto")
+    Row(Modifier.padding(10.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = .75f))
+        .clickable { c.qrExpanded = true }.padding(start = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        androidx.compose.material3.Icon(Icons.Filled.QrCode2, null, tint = Brand.accentOnDark, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(uri?.host ?: s.text, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 180.dp))
+        if (link) TextButton(onClick = { c.qr.dismiss(); c.qrExpanded = false; runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, uri)) } }) { Text(stringResource(R.string.qr_open)) }
+        androidx.compose.material3.IconButton(onClick = { c.qr.dismiss(); c.qrExpanded = false }) {
+            androidx.compose.material3.Icon(Icons.Filled.Close, stringResource(R.string.qr_dismiss), tint = Color.White, modifier = Modifier.size(18.dp))
+        }
     }
 }

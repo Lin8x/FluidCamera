@@ -432,4 +432,8 @@
     <string name="frame_button">Frames: %1$s</string>
     <string name="frame_remove">Remove frame</string>
     <string name="qr_dismiss">Dismiss</string>
+    <string name="qr_in_photo_on">Reading QR codes in Photo: on</string>
+    <string name="qr_in_photo_off">Reading QR codes in Photo: off</string>
+    <string name="set_qr_photo">Scan QR codes in Photo mode</string>
+    <string name="set_qr_photo_sub">A small pill appears when a code is in view. Links never open by themselves.</string>
 </resources>

@@ -211,6 +211,9 @@ class CameraRig(private val context: Context) {
             .onFailure { Log.w(TAG, "Bind failed, trying without zero shutter lag", it) }
         if (cfg.zsl) runCatching { return bindSingle(p, owner, cfg.copy(zsl = false), photoInVideo = true) }
             .onFailure { Log.w(TAG, "Bind failed, trying without photos during video", it) }
+        // QR reading in Photo is a bonus: if the camera can't run it alongside the photo, take photos without it.
+        if (cfg.analyzer != null && cfg.photo && !cfg.video) runCatching { return bindSingle(p, owner, cfg.copy(analyzer = null), photoInVideo = true) }
+            .onFailure { Log.w(TAG, "Bind failed without QR reading too", it) }
         if (cfg.extension != ExtensionMode.NONE) {
             runCatching { return bindSingle(p, owner, cfg.copy(extension = ExtensionMode.NONE), photoInVideo = true) }
                 .onFailure { Log.w(TAG, "Bind without the extension failed too", it) }

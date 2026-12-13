@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Fingerprint
@@ -148,6 +149,8 @@ fun SettingsScreen(onBack: () -> Unit, onBackground: () -> Unit, onAbout: () -> 
             val thumbs = listOf(ThumbMode.SHOW to stringResource(R.string.thumb_show), ThumbMode.BLUR to stringResource(R.string.thumb_blur), ThumbMode.HIDE to stringResource(R.string.thumb_hide))
             ChoiceRow(Icons.Filled.PhotoLibrary, stringResource(R.string.set_thumb_main), thumbs, p.thumbMain, sub = stringResource(R.string.set_thumb_main_sub)) { p.thumbMain = it; changed() }
             ChoiceRow(Icons.Filled.PhotoLibrary, stringResource(R.string.set_thumb_bg), thumbs, p.thumbBg, sub = stringResource(R.string.set_thumb_bg_sub)) { p.thumbBg = it; changed() }
+
+            SwitchRow(Icons.Filled.QrCodeScanner, stringResource(R.string.set_qr_photo), stringResource(R.string.set_qr_photo_sub), p.qrInPhoto) { p.qrInPhoto = it; changed() }
 
             Section(stringResource(R.string.sec_enhance))
             SwitchRow(Icons.Filled.AutoFixHigh, stringResource(R.string.set_enhance), stringResource(R.string.set_enhance_sub), p.enhance) { p.enhance = it; changed() }

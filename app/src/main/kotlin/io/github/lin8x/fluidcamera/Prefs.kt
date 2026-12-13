@@ -190,6 +190,9 @@ class Prefs(context: Context) {
     var frameKeepPlain: Boolean
         get() = sp.getBoolean("frameKeepPlain", true)
         set(v) = sp.edit { putBoolean("frameKeepPlain", v) }
+    var qrInPhoto: Boolean
+        get() = sp.getBoolean("qrInPhoto", true)
+        set(v) = sp.edit { putBoolean("qrInPhoto", v) }
     var hdr: Boolean
         get() = sp.getBoolean("hdr", false)
         set(v) = sp.edit { putBoolean("hdr", v) }
