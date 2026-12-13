@@ -116,7 +116,7 @@ const SET=[
   {k:'speak',i:'record_voice_over',t:'Read mode names with TalkBack'}]],
  ['Language',[{k:'lang',i:'translate',t:'Language',d:'English. More languages are welcome.',info:1}]],
  ['About',[{go:'about',i:'info',t:'About and updates',d:'Version 0.1.0 · up to date'}]]];
-const S={frame:null,myFrames:[],cat:'photo',lastBy:{photo:'photo',video:'video'},extraBy:{photo:null,video:null},dual:0,torchOn:false,bgTab:'video',sched:[{when:'Weekdays 7:30 AM',end:'8:15 AM',kind:'Background video',on:0}],bgLib:[{kind:'video',t:'Today 8:02 AM',len:'24:10',size:'312 MB',look:''},{kind:'photo',t:'Today 8:05 AM',look:'warm'},{kind:'photo',t:'Today 8:05 AM',look:'cool'},{kind:'video',t:'Yesterday 6:40 PM',len:'1:02:18',size:'780 MB',look:'nightcap'}],libSel:null,mini:{x:null,y:null},screen:'cam',stack:['home'],mode:'photo',extra:null,flash:'off',torch:60,timer:0,ratio:'r43',motion:true,zoom:1,front:false,vidRes:0,mic:true,raw:false,peak:false,
+const S={qrPhoto:1,qrPill:1,frame:null,myFrames:[],cat:'photo',lastBy:{photo:'photo',video:'video'},extraBy:{photo:null,video:null},dual:0,torchOn:false,bgTab:'video',sched:[{when:'Weekdays 7:30 AM',end:'8:15 AM',kind:'Background video',on:0}],bgLib:[{kind:'video',t:'Today 8:02 AM',len:'24:10',size:'312 MB',look:''},{kind:'photo',t:'Today 8:05 AM',look:'warm'},{kind:'photo',t:'Today 8:05 AM',look:'cool'},{kind:'video',t:'Yesterday 6:40 PM',len:'1:02:18',size:'780 MB',look:'nightcap'}],libSel:null,mini:{x:null,y:null},screen:'cam',stack:['home'],mode:'photo',extra:null,flash:'off',torch:60,timer:0,ratio:'r43',motion:true,zoom:1,front:false,vidRes:0,mic:true,raw:false,peak:false,
  pro:{ISO:'Auto',S:'Auto',WB:'Auto',F:'Auto',EV:'0'},proSel:null,rec:false,recT:0,busy:null,focus:null,caps:[],rev:0,sheet:null,state:'normal',
  bg:null,bgT:0,bgSel:'video',bgShots:0,off:false,armed:false,mon:false,editAlways:false,lastDel:null,
  v:{locked:true,kind:'pin',entry:'',tries:0,wait:0,decoy:false,err:''},upd:'idle',
@@ -149,6 +149,7 @@ function camHTML(){
   if(!vid&&m!=='bgmode') top+=`<button class="ib ${S.flash!=='off'?'on':''}" data-a="flash" aria-label="Flash: ${S.flash}">${ic(flashI)}</button>`;
   if(!(bgp&&bgp.kind==='video'&&bgp.lens===2)) top+=`<button class="ib ${tOn?'on':''}" data-a="torchtog" aria-label="Torch ${tOn?'on':'off'}">${ic(tOn?'flashlight_on':'flashlight_off',tOn?'f':'')}</button>`;
   if(dOK) top+=`<button class="ib ${dl?'on':''}" data-a="dualtog" aria-label="Dual camera: ${DUALN[dl]}">${ic(dl===2?'splitscreen_left':'picture_in_picture',dl?'f':'')}${dl?`<span class="lbl">${dl===1?'PiP':dl===2?'Split':'2 files'}</span>`:''}</button>`;
+  if(m==='photo') top+=`<button class="ib ${S.qrPhoto?'on':''}" data-a="qrphoto" aria-label="Scan QR codes in Photo: ${S.qrPhoto?'on':'off'}">${ic('qr_code_scanner',S.qrPhoto?'f':'')}</button>`;
   if(!NOFRAME.has(m)) top+=`<button class="ib ${S.frame?'on':''}" data-a="frames" aria-label="Frames: ${S.frame?esc(frameName(S.frame)):'none'}">${ic('filter_frames',S.frame?'f':'')}</button>`;
   let more='';
   if(!vid&&m!=='bgmode') more+=`<button class="ib ${S.timer?'on':''}" data-a="timer" aria-label="Timer ${S.timer||'off'}">${ic(S.timer?'timer_'+S.timer:'timer_off')}</button>`;
@@ -198,7 +199,7 @@ function camHTML(){
   const sh=vid?(S.rec?'vid rec':'vid'):m==='bgmode'?(S.bg?'vid rec':'vid'):'';
   const shIcon={bgmode:S.bg?'':'radio_button_checked',night:'bedtime',astro:'nights_stay',gif:'gif',burst:'burst_mode',pano:'panorama',sphere:'panorama_photosphere',doc:'document_scanner'}[m];
   return `<div class="cam">${sbar()}<div class="top">${top}<button class="ib ${S.topMore?'on':''}" data-a="topmore" aria-label="More options" aria-expanded="${!!S.topMore}">${ic(S.topMore?'expand_less':'expand_more')}</button></div>${S.topMore?`<div class="top tm2">${more}</div>`:''}
-   <div class="vf" id="vf"><div class="pv ${S.ratio}" id="pv" style="--z:${(S.zoom/0.5).toFixed(3)}">${scene(looks(m))}${NOFRAME.has(m)?'':frameHTML(S.frame)}${o}</div></div>
+   <div class="vf" id="vf"><div class="pv ${S.ratio}" id="pv" style="--z:${(S.zoom/0.5).toFixed(3)}">${scene(looks(m))}${NOFRAME.has(m)?'':frameHTML(S.frame)}${o}${m==='photo'&&S.qrPhoto&&S.qrPill?`<div class="qrpill" data-a="qrcard">${ic('qr_code_2','s')}<span>example.org</span><button data-a="qropen">Open</button><button data-a="qrclose" aria-label="Dismiss">${ic('close','s')}</button></div>`:''}</div></div>
    ${proRow}<div class="zoom" id="zrow">${zooms.map(z=>{const on=z===near;return `<button class="${on?'on':''}" data-a="zoom" data-v="${z}" aria-label="Zoom ${fz(z)}">${on?fz(S.zoom):fz(z).replace('×','')}</button>`;}).join('')}<div class="dial" id="dial" aria-hidden="true"><b id="dialv">${fz(S.zoom)}</b><div class="ruler" id="ruler" style="--t:${z2t(S.zoom,zr)}"></div></div></div>
    <div class="modes sub" id="modes">${strip}</div>
    <div class="cats" role="tablist" aria-label="Photo or video">${['photo','video'].map(c=>`<button role="tab" aria-selected="${S.cat===c}" class="${S.cat===c?'on':''}" data-a="cat" data-v="${c}">${c==='photo'?'Photo':'Video'}</button>`).join('')}</div>
@@ -434,6 +435,10 @@ function act(a,v,el){
   case 'back': return back();
   case 'close': S.sheet=null; return render();
   case 'frames': S.sheet='frames'; return render();
+  case 'qrphoto': S.qrPhoto=!S.qrPhoto; S.qrPill=S.qrPhoto; return snack(S.qrPhoto?'Reading QR codes in Photo':'QR reading off in Photo');
+  case 'qrcard': return snack('Full card: the code\'s text, Open, Copy, Share, Dismiss');
+  case 'qropen': S.qrPill=0; return snack('Opening example.org in your browser · scanning carries on when you come back');
+  case 'qrclose': S.qrPill=0; return render();
   case 'frameoff': S.frame=null; return snack('Frame removed');
   case 'framepick': S.frame=v||null; S.sheet=null; return snack(v?frameName(v)+' frame on · it will be in your photos':'No frame');
   case 'frameadd': {const n=S.myFrames.length+1; const id='mine'+n; S.myFrames.push([id,'My frame '+n,'From your photos']); S.frame=id; S.sheet=null; return snack('Android photo picker opened · see-through parts show the camera');}
