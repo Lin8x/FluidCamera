@@ -169,6 +169,8 @@ class CameraController(private val context: Context, private val owner: Lifecycl
 
     fun onResume() {
         hasCameraPermission = granted(Manifest.permission.CAMERA)
+        // Back from a link or share: scanning carries on, with no old card in the way.
+        qr.dismiss()
         if (orientation.canDetectOrientation()) orientation.enable()
         grid = prefs.grid
         rebind()

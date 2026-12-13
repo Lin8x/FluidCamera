@@ -138,17 +138,19 @@ fun QrCard(c: CameraController) {
         Text(s.format.name.replace('_', ' '), color = Brand.accentOnDark, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(4.dp))
         Text(s.text, color = Color.White, maxLines = 6, overflow = TextOverflow.Ellipsis)
+        // Any action clears the card; scanning never stopped, so the next code shows as soon as it's in view.
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             val uri = runCatching { Uri.parse(s.text.trim()) }.getOrNull()
             if (uri?.scheme?.lowercase() in setOf("http", "https", "mailto", "tel", "geo", "sms", "smsto"))
-                TextButton(onClick = { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, uri)) } }) { Text(stringResource(R.string.qr_open)) }
+                TextButton(onClick = { c.qr.dismiss(); runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, uri)) } }) { Text(stringResource(R.string.qr_open)) }
             TextButton(onClick = {
-                ctx.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("QR", s.text))
+                ctx.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("QR", s.text)); c.qr.dismiss()
             }) { Text(stringResource(R.string.qr_copy)) }
             TextButton(onClick = {
+                c.qr.dismiss()
                 runCatching { ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, s.text), null)) }
             }) { Text(stringResource(R.string.qr_share)) }
-            TextButton(onClick = { c.qr.dismiss() }) { Text(stringResource(R.string.qr_again)) }
+            TextButton(onClick = { c.qr.dismiss() }) { Text(stringResource(R.string.qr_dismiss)) }
         }
     }
 }

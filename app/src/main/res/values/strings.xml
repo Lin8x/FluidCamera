@@ -336,7 +336,7 @@
     <string name="wb_shade">Shade</string>
     <string name="wb_tungsten">Tungsten</string>
     <string name="wb_fluorescent">Fluorescent</string>
-    <string name="qr_hint">Point at a QR code or barcode</string>
+    <string name="qr_hint">Point at a QR code or barcode. It keeps scanning and shows the newest one.</string>
     <string name="qr_open">Open</string>
     <string name="qr_copy">Copy</string>
     <string name="qr_share">Share</string>
@@ -431,4 +431,5 @@
     <string name="frame_add_failed">That image couldn\'t be used as a frame</string>
     <string name="frame_button">Frames: %1$s</string>
     <string name="frame_remove">Remove frame</string>
+    <string name="qr_dismiss">Dismiss</string>
 </resources>
