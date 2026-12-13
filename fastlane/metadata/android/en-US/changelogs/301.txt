@@ -1,0 +1,2 @@
+- QR mode keeps scanning and always shows the newest code; acting on a code clears it and scanning carries on
+- Photo mode reads QR codes too (switch in the top bar and Settings); a small pill shows the code
