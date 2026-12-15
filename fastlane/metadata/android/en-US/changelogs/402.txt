@@ -1,0 +1,3 @@
+- Fixed: checkboxes, text and icons that showed up black on the dark Document and lock screens
+- Document mode: a + at the end of the page strip adds another page, and the camera shows "N pages · Done" to get back
+- Scans have their own folders: PDFs in Documents › FluidCamera, images in their own Documents album; Open right after saving
