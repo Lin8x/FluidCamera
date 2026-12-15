@@ -1,0 +1,1 @@
+- Document mode: corners go exactly where you drag them (no snapping), any shape works, and Crop reopens on your own edges, zoomed in
