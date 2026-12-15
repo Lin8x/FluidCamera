@@ -12,13 +12,13 @@ const dur = s => pad2(Math.floor(s/60))+':'+pad2(s%60);
 { let h=''; let x=7; for(let r=0;r<11;r++)for(let c=0;c<11;c++){x=(x*1103515245+12345)&0x7fffffff;const fin=(r<3&&c<3)||(r<3&&c>7)||(r>7&&c<3);if(fin||(x>>8)%2)h+=`<rect x="${196+c*4}" y="${312+r*4}" width="4" height="4" fill="#111"/>`;}
   $('#qr').innerHTML=`<rect x="192" y="308" width="52" height="52" fill="#fff"/>${h}<rect x="216" y="360" width="4" height="30" fill="#4b3a2b"/>`; }
 
-const CATS={photo:[['night','Night'],['portrait','Portrait'],['photo','Normal'],['pano','Panorama'],['pro','Pro'],['bgmode','Background']],video:[['slowmo','Slow motion'],['video','Normal'],['timelapse','Timelapse'],['bgmode','Background']]};
+const CATS={photo:[['night','Night'],['portrait','Portrait'],['photo','Normal'],['doc','Document'],['pano','Panorama'],['pro','Pro'],['bgmode','Background']],video:[['slowmo','Slow motion'],['video','Normal'],['timelapse','Timelapse'],['bgmode','Background']]};
 const MODES=[...CATS.photo,...CATS.video];
 const VMORE=new Set(['hyperlapse','webcam','motion','monitor']);
 const catOf=id=>id==='bgmode'?(S.bg?pst(S.bg).kind:S.cat):(CATS.video.some(m=>m[0]===id)||VMORE.has(id))?'video':'photo';
 const MORE=[
  ['Capture',[['burst','burst_mode','Burst','30 frames a second'],['gif','gif_box','GIF and boomerang','2 s loop'],['slowmo','slow_motion_video','Slow motion','Up to 240 fps'],['timelapse','timelapse','Timelapse','1 frame a second'],['hyperlapse','directions_walk','Hyperlapse','Stabilised walk'],['macro','local_florist','Macro','Closest lens'],['astro','nights_stay','Astro','Tripod, up to 4 min'],['longexp','shutter_speed','Long exposure','Silky water'],['sphere','panorama_photosphere','Photo sphere','360° photo']]],
- ['Tools',[['doc','document_scanner','Document scan','Saves PDF'],['qr','qr_code_scanner','QR and barcodes','Offline'],['ocr','text_fields','Copy text','Offline OCR'],['webcam','videocam','Webcam','Over USB'],['motion','motion_sensor_active','Motion trigger','Records on movement'],['monitor','lan','LAN monitor','Wi-Fi only']]]];
+ ['Tools',[['qr','qr_code_scanner','QR and barcodes','Offline'],['ocr','text_fields','Copy text','Offline OCR'],['webcam','videocam','Webcam','Over USB'],['motion','motion_sensor_active','Motion trigger','Records on movement'],['monitor','lan','LAN monitor','Wi-Fi only']]]];
 const MORE_FLAT=Object.fromEntries(MORE.flatMap(g=>g[1]).map(m=>[m[0],m]));
 const FRAMES=[['polaroid','Instant','Date underneath'],['film','Film strip','Sprocket edges'],['postcard','Postcard','Greetings from'],['party','Party','Confetti stickers'],['heart','Hearts','Corner stickers'],['ticket','Ticket','Admit one'],['cover','Magazine','Cover lines']];
 const NOFRAME=new Set(['pano','sphere','doc','qr','ocr','webcam','monitor','motion','bgmode']);
@@ -37,6 +37,58 @@ function frameHTML(id){
   if(fx[id]) return `<div class="frm f-${id}" aria-hidden="true">${fx[id]}</div>`;
   return `<div class="frm f-mine" aria-hidden="true">${st('pets',4,5,-10,'#fff',11)}<b class="cap">Our trip</b></div>`;
 }
+const STYPES=[['doc','description','Document'],['id','badge','ID card'],['passport','id_card','Passport'],['book','menu_book','Book'],['board','developer_board','Whiteboard']];
+const SFILT=[['orig','Original'],['auto','Auto'],['magic','Vivid'],['gray','Grey'],['bw','Black & white'],['light','Lighten'],['noshadow','No shadows']];
+const QAUTO={doc:[[88,246],[214,234],[224,374],[96,386]],book:[[40,250],[260,250],[268,378],[32,378]],board:[[30,120],[270,124],[266,300],[34,296]],passport:[[70,250],[230,250],[230,362],[70,362]],id:[[78,262],[222,262],[222,354],[78,354]]};
+const QFULL=[[0,0],[300,0],[300,400],[0,400]];
+const sc0=()=>({type:'doc',auto:1,pages:[],cur:0,idBack:false,edit:null,q:null,tab:'filter',all:1,name:'Scan '+new Date().toISOString().slice(0,10),fmt:0,size:0,pw:0,dest:0,ocr:0});
+function pageHTML(p,small){
+  const f='sf-'+p.filter, r=p.rot?` style="transform:rotate(${p.rot}deg)"`:'';
+  const lines=n=>Array.from({length:n},(_,i)=>`<i style="width:${[92,86,95,70,88,60,90,78][i%8]}%"></i>`).join('');
+  let in_='';
+  if(p.type==='id') in_=`<div class="idc"><div class="ph">${ic('person')}</div><div class="tx"><b>IDENTITY CARD</b>${lines(4)}</div></div><div class="idc back"><div class="tx">${lines(3)}</div><div class="mrz">IDXYZ0412&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;<br>8805123F3012315&lt;&lt;&lt;</div></div>`;
+  else if(p.type==='passport') in_=`<div class="pp"><div class="ph">${ic('person')}</div><div class="tx"><b>PASSPORT</b>${lines(5)}</div><div class="mrz">P&lt;XYZSAMPLE&lt;&lt;ALEX&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;<br>X0412345&lt;6XYZ8805123F301231&lt;&lt;&lt;</div></div>`;
+  else if(p.type==='board') in_=`<svg viewBox="0 0 100 70" class="wb"><path d="M8 14 h40" stroke="#1d5fd1" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M8 26 q10-8 20 0 t20 0" stroke="#d1301d" stroke-width="2" fill="none"/><rect x="58" y="10" width="30" height="20" rx="3" stroke="#1a8a3a" stroke-width="2" fill="none"/><path d="M60 46 L88 46 M74 34 L74 58" stroke="#1d5fd1" stroke-width="2"/><path d="M10 50 c6-8 14 8 22 0 s10-6 16 2" stroke="#222" stroke-width="2" fill="none"/></svg>`;
+  else in_=`<div class="hd"><span class="lg"></span><b>${p.type==='book'?'Chapter '+(p.n||1):'Invoice Nº 0412'}</b></div>${lines(5)}<div class="tb">${lines(6)}</div>${lines(3)}${p.type==='book'?'':'<span class="stm">PAID</span><svg class="sig" viewBox="0 0 60 20"><path d="M2 14 c6-12 10 6 16-2 s6-10 10 2 8 4 12-6 6 8 16 2" fill="none" stroke="#1d3fa8" stroke-width="1.6"/></svg>'}`;
+  return `<div class="pg t-${p.type} ${f} ${small?'sm':''}"${r}>${in_}</div>`;
+}
+function quadSVG(q,look,big){
+  const pts=q.map(p=>p.join(',')).join(' ');
+  const hole=`M0 0H300V400H0Z M${q.map(p=>p.join(' ')).join(' L')}Z`;
+  const mids=big?q.map((p,i)=>{const n=q[(i+1)%4];return `<rect class="qm" data-mid="${i}" x="${(p[0]+n[0])/2-7}" y="${(p[1]+n[1])/2-7}" width="14" height="14" rx="7"/>`;}).join(''):'';
+  const hs=big?q.map((p,i)=>`<circle class="qhit" data-qh="${i}" cx="${p[0]}" cy="${p[1]}" r="22"/><circle class="qh" cx="${p[0]}" cy="${p[1]}" r="8"/>`).join(''):'';
+  return `<svg class="qsvg" id="${big?'qsvg':''}" viewBox="0 0 300 400" preserveAspectRatio="xMidYMid ${big?'meet':'slice'}">${big?`<g class="sc ${look}"><use class="bgl" href="#bg"/><use class="docl" href="#doc"/><use class="fgl" href="#fg"/></g>`:''}<path d="${hole}" fill-rule="evenodd" class="qdim"/><polygon points="${pts}" class="qline"/>${mids}${hs}</svg>`;
+}
+function scanCropHTML(){
+  const s=S.scan, q=s.q;
+  return `<div class="rev scan">${sbar()}<div class="ab"><button class="ib" data-a="scanretake" aria-label="Retake">${ic('arrow_back')}</button><h2 style="font-size:16px">Adjust corners<br><small style="opacity:.6;font-weight:400">${s.edit!=null?'Page '+(s.edit+1):'Page '+(s.pages.length+1)} · ${STYPES.find(t=>t[0]===s.type)[2]}</small></h2></div>
+  <div class="ph"><div class="cropbox ${s.type==='book'?'':'doc'}">${quadSVG(q,'doc',1)}<div class="loupe" id="loupe" hidden><svg viewBox="0 0 60 60"><g id="lg"><use class="bgl" href="#bg"/><use class="docl" href="#doc"/><use class="fgl" href="#fg"/></g><polygon id="lq" fill="none" stroke="#5fd4d0" stroke-width="1.2"/><path d="M30 24v12M24 30h12" stroke="#fff" stroke-width=".8"/></svg></div></div>
+  <p class="chint">Drag a corner or an edge. Corners snap to the page edge it found.</p></div>
+  <div class="acts"><button data-a="qauto">${ic('auto_fix_high')}Auto</button><button data-a="qfull">${ic('crop_free')}Whole photo</button><button data-a="qrot">${ic('rotate_right')}Rotate</button><button data-a="scanretake">${ic('replay')}Retake</button><button class="go" data-a="qnext">${ic('check')}${s.edit!=null?'Done':'Next'}</button></div></div>`;
+}
+function scanPagesHTML(){
+  const s=S.scan, p=s.pages[s.cur]; if(!p) return scanCropHTML();
+  const tools=[['filter','tune','Filters'],['crop','crop','Crop'],['rot','rotate_right','Rotate'],['text','text_fields','Text'],['add','add_a_photo','Add page'],['del','delete','Delete']];
+  let row='';
+  if(s.tab==='filter') row=`<div class="fstrip">${SFILT.map(([k,l])=>`<button class="${p.filter===k?'on':''}" data-a="sfilt" data-v="${k}">${pageHTML({...p,filter:k,rot:0},1)}<span>${l}</span></button>`).join('')}</div><button class="allp" data-a="sall" role="switch" aria-checked="${!!s.all}">${ic(s.all?'check_box':'check_box_outline_blank','s')}Use on all pages</button>`;
+  return `<div class="rev scan">${sbar()}<div class="ab"><button class="ib" data-a="scanclose" aria-label="Close">${ic('close')}</button><button class="sname" data-a="sname">${esc(s.name)} ${ic('edit','s')}</button><button class="savebtn" data-a="ssave">Save</button></div>
+  <div class="ph pgs"><div class="pgwrap">${pageHTML(p)}</div>
+   ${s.cur>0?`<button class="ib nav l" data-a="spage" data-v="${s.cur-1}" aria-label="Previous page">${ic('chevron_left')}</button>`:''}${s.cur<s.pages.length-1?`<button class="ib nav r" data-a="spage" data-v="${s.cur+1}" aria-label="Next page">${ic('chevron_right')}</button>`:''}</div>
+  <div class="pstrip">${s.pages.map((x,i)=>`<button class="${i===s.cur?'on':''}" data-a="spage" data-v="${i}" aria-label="Page ${i+1}">${pageHTML(x,1)}<b>${i+1}</b></button>`).join('')}${s.pages.length>1?`<button class="mv" data-a="smove" data-v="-1" aria-label="Move page left" ${s.cur===0?'disabled':''}>${ic('arrow_back','s')}</button><button class="mv" data-a="smove" data-v="1" aria-label="Move page right" ${s.cur===s.pages.length-1?'disabled':''}>${ic('arrow_forward','s')}</button>`:''}</div>
+  ${row}
+  <div class="acts tools">${tools.map(([k,i,l])=>`<button class="${s.tab===k?'on':''}" data-a="stool" data-v="${k}">${ic(i)}${l}</button>`).join('')}</div></div>`;
+}
+function scanSaveSheet(){
+  const s=S.scan, ch=(k,opts)=>`<div class="seg">${opts.map((o,i)=>`<button class="${s[k]===i?'on':''}" data-a="sopt" data-v="${k}:${i}">${o}</button>`).join('')}</div>`;
+  return `<div class="scrim" data-a="close"></div><div class="sheet"><div class="grab"></div><h3>Save ${s.pages.length} page${s.pages.length>1?'s':''}</h3>
+  <h4>Format</h4>${ch('fmt',['PDF','Images','Both'])}
+  <h4>Page size</h4>${ch('size',['Fit to scan','A4','Letter'])}
+  <h4>Save to</h4>${ch('dest',['Documents','Vault','Pick folder'])}
+  <button class="it" data-a="spw" role="switch" aria-checked="${!!s.pw}">${ic('lock')}<span class="t">Protect the PDF with a password<small>Asked when you open it</small></span><i class="sw ${s.pw?'on':''}"></i></button>
+  <button class="it" data-a="socr" role="switch" aria-checked="${!!s.ocr}">${ic('text_fields')}<span class="t">Make the text searchable<small>Read on the phone, offline</small></span><i class="sw ${s.ocr?'on':''}"></i></button>
+  <button class="btn wide" data-a="sdone">Save</button></div>`;
+}
+function scanTextSheet(){return `<div class="scrim" data-a="close"></div><div class="sheet"><div class="grab"></div><h3>Text on page ${S.scan.cur+1}</h3><p class="sub">Read on the phone, offline.</p><div class="ocrt">Invoice Nº 0412<br>Lakeside Supplies · 14 Harbour Road<br>2 × Trail map ........ 8.00<br>1 × Head torch ...... 24.50<br>Total ............... 32.50<br>PAID</div><div class="row"><button class="btn" data-a="toast" data-v="Text copied">Copy</button><button class="btn t" data-a="toast" data-v="Android share sheet opens">Share</button></div></div>`;}
 const VIDEO=new Set(['video','slowmo','timelapse','hyperlapse']);
 const NAME=id=>(MODES.find(m=>m[0]===id)||[0,MORE_FLAT[id]?.[2]])[1];
 
@@ -116,7 +168,7 @@ const SET=[
   {k:'speak',i:'record_voice_over',t:'Read mode names with TalkBack'}]],
  ['Language',[{k:'lang',i:'translate',t:'Language',d:'English. More languages are welcome.',info:1}]],
  ['About',[{go:'about',i:'info',t:'About and updates',d:'Version 0.1.0 · up to date'}]]];
-const S={qrPhoto:1,qrPill:1,frame:null,myFrames:[],cat:'photo',lastBy:{photo:'photo',video:'video'},extraBy:{photo:null,video:null},dual:0,torchOn:false,bgTab:'video',sched:[{when:'Weekdays 7:30 AM',end:'8:15 AM',kind:'Background video',on:0}],bgLib:[{kind:'video',t:'Today 8:02 AM',len:'24:10',size:'312 MB',look:''},{kind:'photo',t:'Today 8:05 AM',look:'warm'},{kind:'photo',t:'Today 8:05 AM',look:'cool'},{kind:'video',t:'Yesterday 6:40 PM',len:'1:02:18',size:'780 MB',look:'nightcap'}],libSel:null,mini:{x:null,y:null},screen:'cam',stack:['home'],mode:'photo',extra:null,flash:'off',torch:60,timer:0,ratio:'r43',motion:true,zoom:1,front:false,vidRes:0,mic:true,raw:false,peak:false,
+const S={qrPhoto:1,qrPill:1,scan:sc0(),frame:null,myFrames:[],cat:'photo',lastBy:{photo:'photo',video:'video'},extraBy:{photo:null,video:null},dual:0,torchOn:false,bgTab:'video',sched:[{when:'Weekdays 7:30 AM',end:'8:15 AM',kind:'Background video',on:0}],bgLib:[{kind:'video',t:'Today 8:02 AM',len:'24:10',size:'312 MB',look:''},{kind:'photo',t:'Today 8:05 AM',look:'warm'},{kind:'photo',t:'Today 8:05 AM',look:'cool'},{kind:'video',t:'Yesterday 6:40 PM',len:'1:02:18',size:'780 MB',look:'nightcap'}],libSel:null,mini:{x:null,y:null},screen:'cam',stack:['home'],mode:'photo',extra:null,flash:'off',torch:60,timer:0,ratio:'r43',motion:true,zoom:1,front:false,vidRes:0,mic:true,raw:false,peak:false,
  pro:{ISO:'Auto',S:'Auto',WB:'Auto',F:'Auto',EV:'0'},proSel:null,rec:false,recT:0,busy:null,focus:null,caps:[],rev:0,sheet:null,state:'normal',
  bg:null,bgT:0,bgSel:'video',bgShots:0,off:false,armed:false,mon:false,editAlways:false,lastDel:null,
  v:{locked:true,kind:'pin',entry:'',tries:0,wait:0,decoy:false,err:''},upd:'idle',
@@ -170,7 +222,13 @@ function camHTML(){
   if(dOK&&dl>=2) o+=`<div class="split"><div>${ic('face')}<small>Front</small></div></div>`;
   if(m==='qr') o+=`<div class="qrbox"></div><div class="ovl">${ic('qr_code_2')}<b>example.org/menu</b>Codes are read on the phone. Links never open by themselves.<div class="row"><button class="btn" data-a="toast" data-v="Opens in your browser after you confirm">Open link</button><button class="btn t" data-a="toast" data-v="Copied">Copy</button></div></div>`;
   if(m==='ocr') o+=`<div class="ovl">${ic('text_fields')}<b>5 lines of text found</b>"Trail map · North loop 4.2 km · Gate closes at sunset…"<div class="row"><button class="btn" data-a="toast" data-v="Text copied">Copy text</button><button class="btn t" data-a="toast" data-v="Android share sheet opens">Share</button></div></div>`;
-  if(m==='doc') o+=`<div class="badge">${ic('crop_free','s')} Page edges found · hold steady</div>`;
+  if(m==='doc'){const s=S.scan,t=s.type;
+    o+=`<div class="stypes">${STYPES.map(([k,i,l])=>`<button class="${t===k?'on':''}" data-a="stype" data-v="${k}">${ic(i,'s')}${l}</button>`).join('')}</div>`;
+    if(t==='id'||t==='passport') o+=`<div class="sguide g-${t}"><span>${t==='id'?(s.idBack?'Back of the card':'Front of the card'):'Photo page, opened flat'}</span></div>`;
+    else o+=`<div class="qlive">${quadSVG(t==='doc'?QAUTO.doc:QAUTO[t],'',0)}</div>`;
+    o+=`<div class="badge sbadge">${ic(s.auto?'center_focus_strong':'crop_free','s')} ${t==='id'&&s.idBack?'Flip the card over':t==='book'?'Two pages found · saved as 2':t==='board'?'Board found':(t==='doc'?'Page edges found':'Card edges found')}${s.auto?' · hold steady':''}</div>`;
+    o+=`<button class="pill autot ${s.auto?'on':''}" data-a="sauto" aria-pressed="${!!s.auto}">${ic('motion_photos_auto','s')}Auto ${s.auto?'on':'off'}</button>`;
+    if(s.pages.length) o+=`<button class="pill pagesb" data-a="scango">${ic('library_books','s')}${s.pages.length} page${s.pages.length>1?'s':''} · Done</button>`;}
   if(m==='webcam') o+=`<div class="ovl">${ic('usb')}<b>Plug the phone into a computer</b>It shows up as a normal USB webcam (Android 14 and newer). Video stays on the cable, never the internet.<div class="row"><button class="btn" data-a="toast" data-v="Waiting for USB connection…">I've plugged it in</button></div></div>`;
   if(m==='motion') o+=`<div class="ovl">${ic('motion_sensor_active')}<b>${S.armed?'Watching for movement':'Motion trigger'}</b>${S.armed?'Records 10 s clips when something moves. Screen dims to save battery.':'Records a short clip when something moves in the frame.'}<div class="row"><button class="btn" data-a="arm">${S.armed?'Stop watching':'Start watching'}</button></div></div>`;
   if(m==='monitor') o+=`<div class="ovl">${ic('lan')}<b>${S.mon?'Streaming on your Wi-Fi':'LAN monitor'}</b>${S.mon?'Open https://192.168.1.48:8443 on a device on the same Wi-Fi and enter code 482 913. Nothing goes over the internet.':'Watch this camera from a browser on the same Wi-Fi, protected by a one-time code.'}<div class="row"><button class="btn" data-a="mon">${S.mon?'Stop':'Start streaming'}</button></div></div>`;
@@ -205,7 +263,7 @@ function camHTML(){
    <div class="cats" role="tablist" aria-label="Photo or video">${['photo','video'].map(c=>`<button role="tab" aria-selected="${S.cat===c}" class="${S.cat===c?'on':''}" data-a="cat" data-v="${c}">${c==='photo'?'Photo':'Video'}</button>`).join('')}</div>
    <div class="ctl"><button class="thumb" data-a="thumb" aria-label="Last photo">${last?scene(last.look):ic('photo_library')}</button>
     <button class="shut ${sh}" id="shut" aria-label="Shutter"><i>${shIcon&&!S.rec?ic(shIcon):''}</i></button>
-    ${vid?`<button class="snap" data-a="snap" aria-label="Take a photo${S.rec?' without stopping the video':''}"><i></i></button>`:`<button class="ib" data-a="flip" aria-label="Switch camera" style="background:rgba(255,255,255,.1);width:52px;height:52px">${ic('cameraswitch')}</button>`}</div>
+    ${vid?`<button class="snap" data-a="snap" aria-label="Take a photo${S.rec?' without stopping the video':''}"><i></i></button>`:m==='doc'?`<button class="ib" data-a="simport" aria-label="Scan a photo from the gallery" style="background:rgba(255,255,255,.1);width:52px;height:52px">${ic('add_photo_alternate')}</button>`:`<button class="ib" data-a="flip" aria-label="Switch camera" style="background:rgba(255,255,255,.1);width:52px;height:52px">${ic('cameraswitch')}</button>`}</div>
    <div class="flash" id="fl"></div></div>`;
 }
 
@@ -355,21 +413,22 @@ function shadeHTML(){
 
 /* ---------- render ---------- */
 function render(){
-  let h={bglib:libHTML,cam:camHTML,review:revHTML,settings:setHTML,about:aboutHTML,bg:bgHTML,vault:vaultHTML,home:homeHTML,shade:()=>homeHTML()+shadeHTML()}[S.screen]();
+  let h={scancrop:scanCropHTML,scanpages:scanPagesHTML,bglib:libHTML,cam:camHTML,review:revHTML,settings:setHTML,about:aboutHTML,bg:bgHTML,vault:vaultHTML,home:homeHTML,shade:()=>homeHTML()+shadeHTML()}[S.screen]();
   const sh=S.sheet;
-  if(sh){ if(sh==='more')h+=moreSheet(); else if(sh==='frames')h+=framesSheet(); else if(sh==='edit')h+=editSheet(); else if(sh==='info')h+=infoSheet(); else if(sh==='del')h+=delDlg(); else if(sh==='lib')h+=libSheet();
+  if(sh){ if(sh==='more')h+=moreSheet(); else if(sh==='frames')h+=framesSheet(); else if(sh==='ssave')h+=scanSaveSheet(); else if(sh==='stext')h+=scanTextSheet(); else if(sh==='edit')h+=editSheet(); else if(sh==='info')h+=infoSheet(); else if(sh==='del')h+=delDlg(); else if(sh==='lib')h+=libSheet();
     else if(sh.startsWith('choice:'))h+=choiceDlg(sh.slice(7)); }
-  if(S.toast) h+=`<div class="snack ${S.screen==='cam'||S.screen==='review'?'tp':''}" role="status"><span>${esc(S.toast.msg)}</span>${S.toast.act?`<button data-a="snackact">${esc(S.toast.act)}</button>`:''}</div>`;
+  if(S.toast) h+=`<div class="snack ${S.screen==='cam'||S.screen==='review'||S.screen.startsWith('scan')?'tp':''}" role="status"><span>${esc(S.toast.msg)}</span>${S.toast.act?`<button data-a="snackact">${esc(S.toast.act)}</button>`:''}</div>`;
   {const p=pst(S.bg); if(p&&p.mini&&!(p.kind==='video'&&p.lens===2)&&!(S.screen==='cam'&&S.mode==='bgmode')&&!S.off){const sz=[56,76];const x=S.mini.x??(340-sz[0]),y=S.mini.y??120;h+=`<div class="mini" id="mini" style="width:${sz[0]}px;height:${sz[1]}px;left:${x}px;top:${y}px" role="button" aria-label="Background preview, drag to move, tap to open">${scene(p.kind==='video'&&p.lens===1?'':'')}<i class="blink"></i><button data-a="miniclose" aria-label="Hide preview">${ic('close','s')}</button></div>`;}}
   if(S.off) h+=`<div class="off" data-a="wake">${S.bg?'<i class="dot"></i>':''}<p style="text-align:center;margin:0">Screen off · ${S.bg?`${pst(S.bg).name} still running<br><span>${bgStat()}</span><br>`:''}tap or press power to wake</p></div>`;
   scr.innerHTML=h;
+  if(!(S.screen==='cam'&&S.mode==='doc'&&S.scan.auto)){clearTimeout(autoT);autoT=null;} else armAuto();
   if(S.flashNow){S.flashNow=0;const fl=$('#fl');if(fl)requestAnimationFrame(()=>fl.classList.add('go'));}
   const ms=$('#modes'),on=ms&&ms.querySelector('.on');
   if(on) ms.scrollLeft=on.offsetLeft-ms.clientWidth/2+on.offsetWidth/2;
   document.querySelectorAll('#jumps button').forEach(b=>b.classList.toggle('on',b.dataset.v===curJump()));
   document.querySelectorAll('#states button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.state));
 }
-const curJump=()=>S.off?'screenoff':S.sheet==='more'?'more':S.sheet==='frames'?'frames':S.screen==='cam'&&S.mode==='pro'?'pro':S.screen==='cam'&&S.mode==='bgmode'?'bgmode':S.screen;
+const curJump=()=>S.off?'screenoff':S.sheet==='more'?'more':S.sheet==='frames'?'frames':S.screen==='scancrop'?'doccrop':S.screen==='scanpages'?'docpages':S.screen==='cam'&&S.mode==='doc'?'docscan':S.screen==='cam'&&S.mode==='pro'?'pro':S.screen==='cam'&&S.mode==='bgmode'?'bgmode':S.screen;
 
 /* ---------- capture ---------- */
 let busyT, recT;
@@ -382,6 +441,11 @@ function addCap(type){
 }
 function runBusy(k,ms,done){ S.busy={k,p:0,n:0}; const t0=Date.now(); clearInterval(busyT);
   busyT=setInterval(()=>{const p=Math.min(1,(Date.now()-t0)/ms); S.busy.p=p; if(k==='burst')S.busy.n=Math.round(p*24); render(); if(p>=1){clearInterval(busyT);S.busy=null;done();render();}},100); render(); }
+let autoT=null;
+function scanShot(){const s=S.scan;clearTimeout(autoT);autoT=null;
+  if(s.type==='id'){ if(!s.idBack){s.idBack=true;render();return snack('Front saved · now flip the card');} s.idBack=false; s.pages.push({type:'id',filter:'auto',rot:0,q:QAUTO.id}); s.cur=s.pages.length-1; S.stack.push('cam'); S.screen='scanpages'; s.tab='filter'; return render(); }
+  s.q=(QAUTO[s.type]||QAUTO.doc).map(p=>[...p]); s.edit=null; S.stack.push('cam'); S.screen='scancrop'; render();}
+function armAuto(){ if(S.screen==='cam'&&S.mode==='doc'&&S.scan.auto&&!S.sheet&&!autoT&&S.state==='normal') autoT=setTimeout(()=>{autoT=null; if(S.screen==='cam'&&S.mode==='doc'&&S.scan.auto&&!S.sheet){S.flashNow=1;scanShot();}},3200); }
 function capture(){
   const m=S.mode;
   if(S.screen!=='cam'||S.state==='denied'||S.state==='busy') return;
@@ -395,7 +459,7 @@ function capture(){
     if(m==='astro') return runBusy('astro',4000,()=>{addCap('photo');snack('Astro photo saved');});
     if(m==='pano'||m==='sphere') return runBusy(m,3500,()=>{addCap('pano');snack(m==='sphere'?'Photo sphere saved':'Panorama saved');});
     if(m==='gif') return runBusy('gif',2000,()=>{addCap('gif');snack('GIF saved · also kept as MP4');});
-    if(m==='doc'){addCap('doc');return snack('Saved as PDF');}
+    if(m==='doc'){S.flashNow=1;return scanShot();}
     if(m==='burst'){return runBusy('burst',1200,()=>{addCap('burst');snack('24 photos saved as one burst');});}
     addCap(m==='photo'&&S.motion?'live':m==='pro'&&S.raw?'raw':'photo'); render();
   };
@@ -439,6 +503,35 @@ function act(a,v,el){
   case 'qrcard': return snack('Full card: the code\'s text, Open, Copy, Share, Dismiss');
   case 'qropen': S.qrPill=0; return snack('Opening example.org in your browser · scanning carries on when you come back');
   case 'qrclose': S.qrPill=0; return render();
+  case 'stype': S.scan.type=v; S.scan.idBack=false; clearTimeout(autoT); autoT=null; return render();
+  case 'sauto': S.scan.auto=S.scan.auto?0:1; return snack(S.scan.auto?'Takes the shot by itself when the page is steady':'Auto capture off · press the shutter');
+  case 'simport': S.scan.q=QAUTO.doc.map(p=>[...p]); S.scan.edit=null; S.stack.push('cam'); S.screen='scancrop'; render(); return snack('Photo picked from the gallery · edges found');
+  case 'scango': S.stack.push('cam'); S.screen='scanpages'; S.scan.tab='filter'; return render();
+  case 'scanretake': {const s=S.scan; if(s.edit!=null){s.edit=null;S.screen='scanpages';return render();} S.screen='cam'; S.stack.pop(); return render();}
+  case 'qauto': S.scan.q=(QAUTO[S.scan.type]||QAUTO.doc).map(p=>[...p]); return render();
+  case 'qfull': S.scan.q=QFULL.map(p=>[...p]); return render();
+  case 'qrot': {const s=S.scan; s.rot=((s.rot||0)+90)%360; return snack('Rotated '+s.rot+'°');}
+  case 'qnext': {const s=S.scan; if(s.edit!=null){s.pages[s.edit].q=s.q; s.edit=null; S.screen='scanpages'; return snack('Crop updated');}
+    const add=n=>s.pages.push({type:s.type,filter:s.pages.length&&s.all?s.pages[s.pages.length-1].filter:'auto',rot:s.rot||0,q:s.q,n});
+    if(s.type==='book'){add(1);add(2);} else add(); s.rot=0; s.cur=s.pages.length-1; S.screen='scanpages'; s.tab='filter'; render(); return snack(s.type==='book'?'Split into 2 pages and flattened':'Straightened and cleaned up');}
+  case 'sfilt': {const s=S.scan; if(s.all) s.pages.forEach(p=>p.filter=v); else s.pages[s.cur].filter=v; return render();}
+  case 'sall': S.scan.all=S.scan.all?0:1; return render();
+  case 'spage': S.scan.cur=+v; return render();
+  case 'smove': {const s=S.scan,i=s.cur,j=i+(+v); if(j<0||j>=s.pages.length)return; [s.pages[i],s.pages[j]]=[s.pages[j],s.pages[i]]; s.cur=j; return render();}
+  case 'stool': {const s=S.scan,p=s.pages[s.cur];
+    if(v==='filter'){s.tab=s.tab==='filter'?null:'filter';return render();}
+    if(v==='crop'){s.edit=s.cur; s.q=p.q.map(x=>[...x]); S.screen='scancrop'; return render();}
+    if(v==='rot'){p.rot=((p.rot||0)+90)%360; return render();}
+    if(v==='text'){S.sheet='stext'; return render();}
+    if(v==='add'){S.screen='cam'; S.stack.pop(); return render();}
+    if(v==='del'){s.pages.splice(s.cur,1); if(!s.pages.length){S.screen='cam';S.stack.pop();render();return snack('Page deleted');} s.cur=Math.min(s.cur,s.pages.length-1); return snack('Page deleted');} return;}
+  case 'sname': return snack('Rename opens a text field');
+  case 'ssave': S.sheet='ssave'; return render();
+  case 'sopt': {const [k,i]=v.split(':'); S.scan[k]=+i; return render();}
+  case 'spw': S.scan.pw=S.scan.pw?0:1; return render();
+  case 'socr': S.scan.ocr=S.scan.ocr?0:1; return render();
+  case 'sdone': {const s=S.scan,n=s.pages.length; S.caps.push({type:'doc',look:'doc mono',t:'Today '+clock(),size:(n*0.42).toFixed(1)+' MB',enh:'Straightened · '+SFILT.find(f=>f[0]===s.pages[0].filter)[1],len:'00:00'}); const fm=['PDF','images','PDF and images'][s.fmt]; const dest=['Documents/FluidCamera','the vault','your folder'][s.dest]; S.scan={...sc0(),type:s.type,auto:s.auto}; S.sheet=null; S.screen='cam'; S.stack.pop(); return snack(`Saved ${n} page${n>1?'s':''} as ${fm} to ${dest}${s.pw?' · password protected':''}`);}
+  case 'scanclose': S.scan={...sc0(),type:S.scan.type,auto:S.scan.auto}; S.screen='cam'; S.stack.pop(); return snack('Scan discarded');
   case 'frameoff': S.frame=null; return snack('Frame removed');
   case 'framepick': S.frame=v||null; S.sheet=null; return snack(v?frameName(v)+' frame on · it will be in your photos':'No frame');
   case 'frameadd': {const n=S.myFrames.length+1; const id='mine'+n; S.myFrames.push([id,'My frame '+n,'From your photos']); S.frame=id; S.sheet=null; return snack('Android photo picker opened · see-through parts show the camera');}
@@ -524,14 +617,14 @@ function act(a,v,el){
 const vaultMoved=[];
 function jump(v){
   S.sheet=null; S.off=false;
-  const map={home:()=>{S.screen='home';S.stack=[];},cam:()=>{S.stack=['home'];S.screen='cam';S.cat='photo';S.mode='photo';S.rec=false;},more:()=>{S.stack=['home'];S.screen='cam';S.sheet='more';},frames:()=>{S.stack=['home'];S.screen='cam';S.cat='photo';S.mode='photo';S.sheet='frames';},pro:()=>{S.stack=['home'];S.screen='cam';S.cat='photo';S.mode='pro';},
+  const map={home:()=>{S.screen='home';S.stack=[];},cam:()=>{S.stack=['home'];S.screen='cam';S.cat='photo';S.mode='photo';S.rec=false;},more:()=>{S.stack=['home'];S.screen='cam';S.sheet='more';},docscan:()=>{S.stack=['home'];S.screen='cam';S.cat='photo';S.mode='doc';S.scan={...sc0(),auto:0};},doccrop:()=>{S.stack=['home','cam'];S.cat='photo';S.mode='doc';S.scan={...sc0(),auto:0};S.scan.q=QAUTO.doc.map(p=>[...p]);S.screen='scancrop';},docpages:()=>{S.stack=['home','cam'];S.cat='photo';S.mode='doc';S.scan={...sc0(),auto:0};S.scan.pages=[{type:'doc',filter:'auto',rot:0,q:QAUTO.doc},{type:'doc',filter:'auto',rot:0,q:QAUTO.doc}];S.screen='scanpages';},frames:()=>{S.stack=['home'];S.screen='cam';S.cat='photo';S.mode='photo';S.sheet='frames';},pro:()=>{S.stack=['home'];S.screen='cam';S.cat='photo';S.mode='pro';},
    review:()=>{if(!S.caps.length){S.mode='photo';addCap('live');S.mode='night';addCap('photo');S.mode='photo';}S.stack=['home','cam'];S.screen='review';},
    bg:()=>{S.stack=['home'];S.screen='bg';},bgmode:()=>{S.stack=['home'];S.screen='cam';S.cat='video';if(!S.bg)S.bgSel='video';S.mode='bgmode';},bglib:()=>{S.stack=['home','bg'];S.screen='bglib';},screenoff:()=>{if(!S.bg)bgStart('video');S.off=true;},shade:()=>{S.screen='shade';S.stack=['home'];},vault:()=>{S.stack=['home'];S.screen='vault';},settings:()=>{S.stack=['home','cam'];S.screen='settings';},about:()=>{S.stack=['home','cam','settings'];S.screen='about';}};
   map[v](); render();
 }
 
 /* guide panel */
-$('#jumps').innerHTML=[['home','home','Home screen and widget'],['cam','photo_camera','Viewfinder'],['more','apps','More modes'],['frames','filter_frames','Photo frames'],['pro','tune','Pro controls'],['review','photo','Review and edit hand-off'],['bgmode','radio_button_checked','Background mode'],['bg','tune','Background settings'],['bglib','lock_open','Background captures'],['screenoff','mobile_off','Screen off while recording'],['shade','expand_more','Quick settings tile'],['vault','lock','Vault'],['settings','settings','Settings'],['about','system_update','About and updates']].map(([v,i,l])=>`<button data-a="jump" data-v="${v}">${ic(i,'s')}${l}</button>`).join('');
+$('#jumps').innerHTML=[['home','home','Home screen and widget'],['cam','photo_camera','Viewfinder'],['more','apps','More modes'],['frames','filter_frames','Photo frames'],['docscan','document_scanner','Document mode'],['doccrop','crop','Document: adjust corners'],['docpages','library_books','Document: pages and filters'],['pro','tune','Pro controls'],['review','photo','Review and edit hand-off'],['bgmode','radio_button_checked','Background mode'],['bg','tune','Background settings'],['bglib','lock_open','Background captures'],['screenoff','mobile_off','Screen off while recording'],['shade','expand_more','Quick settings tile'],['vault','lock','Vault'],['settings','settings','Settings'],['about','system_update','About and updates']].map(([v,i,l])=>`<button data-a="jump" data-v="${v}">${ic(i,'s')}${l}</button>`).join('');
 $('#states').innerHTML=[['normal','Normal'],['denied','Camera permission denied'],['busy','Camera in use'],['storage','Storage almost full'],['hot','Phone too warm']].map(([v,l])=>`<button data-a="state" data-v="${v}">${l}</button>`).join('');
 
 /* events */
@@ -581,4 +674,18 @@ document.addEventListener('keydown',e=>{
 });
 setInterval(()=>{if(!document.hidden&&S.screen==='home'){const c=$('.clock');if(c)c.textContent=clock();}},30000);
 render();
+
+/* document corner dragging */
+let qd=null;
+const svgPt=(svg,e)=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const r=p.matrixTransform(svg.getScreenCTM().inverse());return [Math.max(0,Math.min(300,r.x)),Math.max(0,Math.min(400,r.y))];};
+function drawQ(){const q=S.scan.q,svg=$('#qsvg');if(!svg)return;svg.querySelector('.qline').setAttribute('points',q.map(p=>p.join(',')).join(' '));svg.querySelector('.qdim').setAttribute('d',`M0 0H300V400H0Z M${q.map(p=>p.join(' ')).join(' L')}Z`);
+  svg.querySelectorAll('[data-qh]').forEach(c=>{const i=+c.dataset.qh;c.setAttribute('cx',q[i][0]);c.setAttribute('cy',q[i][1]);c.nextElementSibling.setAttribute('cx',q[i][0]);c.nextElementSibling.setAttribute('cy',q[i][1]);});
+  svg.querySelectorAll('[data-mid]').forEach(r=>{const i=+r.dataset.mid,a=q[i],b=q[(i+1)%4];r.setAttribute('x',(a[0]+b[0])/2-7);r.setAttribute('y',(a[1]+b[1])/2-7);});}
+function loupe(pt){const l=$('#loupe');if(!l)return;if(!pt){l.hidden=true;return;}l.hidden=false;l.querySelector('svg').setAttribute('viewBox',`${pt[0]-30} ${pt[1]-30} 60 60`);l.querySelector('path').setAttribute('d',`M${pt[0]} ${pt[1]-6}v12M${pt[0]-6} ${pt[1]}h12`);$('#lq').setAttribute('points',S.scan.q.map(p=>p.join(',')).join(' '));l.classList.toggle('rt',pt[0]<150&&pt[1]<160);}
+document.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-qh],[data-mid]');if(!h||S.screen!=='scancrop')return;e.preventDefault();const svg=$('#qsvg');qd={svg,i:h.dataset.qh!=null?+h.dataset.qh:null,mid:h.dataset.mid!=null?+h.dataset.mid:null,last:svgPt(svg,e)};});
+document.addEventListener('pointermove',e=>{if(!qd)return;const q=S.scan.q,pt=svgPt(qd.svg,e);
+  if(qd.i!=null){let p=pt;const a=(QAUTO[S.scan.type]||QAUTO.doc)[qd.i];if(Math.hypot(p[0]-a[0],p[1]-a[1])<10)p=[...a];q[qd.i]=p;loupe(p);}
+  else{const dx=pt[0]-qd.last[0],dy=pt[1]-qd.last[1];[qd.mid,(qd.mid+1)%4].forEach(i=>{q[i]=[Math.max(0,Math.min(300,q[i][0]+dx)),Math.max(0,Math.min(400,q[i][1]+dy))];});qd.last=pt;}
+  drawQ();});
+document.addEventListener('pointerup',()=>{if(!qd)return;qd=null;loupe(null);});
 }
