@@ -189,16 +189,23 @@ object DocScan {
     enum class Format { PDF, IMAGES, BOTH }
     enum class PageSize { FIT, A4, LETTER }
 
-    /** Saves every page; returns how many files were written. [folder] is a picked SAF folder, or null for Documents/FluidCamera. */
-    fun save(context: Context, format: Format, size: PageSize, folder: Uri?, progress: (Int) -> Unit): Int {
+    /** Where scans go by default: PDFs in Documents (Android keeps PDFs there or in Download), images as their own gallery album. */
+    const val PDF_DIR = "Documents/FluidCamera"
+    const val IMAGE_DIR = "Pictures/FluidCamera/Documents"
+
+    /**
+     * Saves every page. Returns what was written (the PDF first, if there is one), as (uri, mime) pairs.
+     * [folder] is a picked SAF folder, or null for the default folders above.
+     */
+    fun save(context: Context, format: Format, size: PageSize, folder: Uri?, progress: (Int) -> Unit): List<Pair<Uri, String>> {
         val base = name.trim().ifEmpty { defaultName() }.replace(Regex("[\\\\/:*?\"<>|]"), "_")
-        var written = 0
+        val written = mutableListOf<Pair<Uri, String>>()
         val pdf = if (format != Format.IMAGES) PdfDocument() else null
         pages.forEachIndexed { i, page ->
             progress(i)
             val bmp = render(page, 3000) ?: return@forEachIndexed
             if (format != Format.PDF) {
-                if (write(context, folder, "$base - ${i + 1}.jpg", "image/jpeg") { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }) written++
+                write(context, folder, "$base - ${i + 1}.jpg", "image/jpeg") { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }?.let { written += it to "image/jpeg" }
             }
             pdf?.let { doc ->
                 // Fit: the page is the scan at 300 dpi. A4 and Letter: the scan fitted inside with a small margin.
@@ -217,28 +224,31 @@ object DocScan {
             bmp.recycle()
         }
         pdf?.let { doc ->
-            if (write(context, folder, "$base.pdf", "application/pdf") { doc.writeTo(it) }) written++
+            write(context, folder, "$base.pdf", "application/pdf") { doc.writeTo(it) }?.let { written.add(0, it to "application/pdf") }
             doc.close()
         }
         return written
     }
 
-    private fun write(context: Context, folder: Uri?, name: String, mime: String, body: (java.io.OutputStream) -> Unit): Boolean = runCatching {
+    private fun write(context: Context, folder: Uri?, name: String, mime: String, body: (java.io.OutputStream) -> Unit): Uri? = runCatching {
         val cr = context.contentResolver
         if (folder != null) {
-            val dir = DocumentFile.fromTreeUri(context, folder) ?: return false
-            val f = dir.createFile(mime, name.substringBeforeLast('.')) ?: return false
+            val dir = DocumentFile.fromTreeUri(context, folder) ?: return null
+            val f = dir.createFile(mime, name.substringBeforeLast('.')) ?: return null
             cr.openOutputStream(f.uri)!!.use(body)
-            return true
+            return f.uri
         }
-        val uri = cr.insert(MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), ContentValues().apply {
+        val image = mime.startsWith("image/")
+        val collection = if (image) MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                         else MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val uri = cr.insert(collection, ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name); put(MediaStore.MediaColumns.MIME_TYPE, mime)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, "Documents/FluidCamera"); put(MediaStore.MediaColumns.IS_PENDING, 1)
-        }) ?: return false
+            put(MediaStore.MediaColumns.RELATIVE_PATH, if (image) IMAGE_DIR else PDF_DIR); put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }) ?: return null
         try { cr.openOutputStream(uri)!!.use(body) } catch (e: Exception) { cr.delete(uri, null, null); throw e }
         cr.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
-        true
-    }.getOrDefault(false)
+        uri
+    }.getOrNull()
 }
 
 /** The page filters. All plain code on the phone. */

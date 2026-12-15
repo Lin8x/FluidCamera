@@ -455,6 +455,21 @@ private fun DocSaveSheet(onDismiss: () -> Unit, onSaved: () -> Unit) {
     var size by remember { mutableStateOf(DocScan.PageSize.FIT) }
     var folder by remember { mutableStateOf<Uri?>(null) }
     var busy by remember { mutableStateOf<Int?>(null) }
+    var done by remember { mutableStateOf<List<Pair<Uri, String>>?>(null) }
+    var where by remember { mutableStateOf("") }
+    // Saved: say where, with Open (the PDF, or the first image) and Done.
+    done?.let { files ->
+        AlertDialog(onDismissRequest = {}, title = { Text(stringResource(R.string.doc_saved, where)) },
+            text = { Text(androidx.compose.ui.res.pluralStringResource(R.plurals.doc_files_saved, files.size, files.size)) },
+            confirmButton = { TextButton(onClick = {
+                val (u, m) = files.first()
+                runCatching { ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(u, m)
+                    .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION), null)) }
+                done = null; DocScan.clear(ctx); onSaved()
+            }) { Text(stringResource(R.string.qr_open)) } },
+            dismissButton = { TextButton(onClick = { done = null; DocScan.clear(ctx); onSaved() }) { Text(stringResource(R.string.doc_done)) } })
+        return
+    }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) { runCatching { ctx.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }; folder = uri }
     }
@@ -471,15 +486,25 @@ private fun DocSaveSheet(onDismiss: () -> Unit, onSaved: () -> Unit) {
             }
             Text(stringResource(R.string.doc_save_to), style = MaterialTheme.typography.titleSmall)
             Seg(listOf(false to stringResource(R.string.doc_documents), true to stringResource(R.string.doc_pick_folder)), folder != null) { if (it) pick.launch(null) else folder = null }
-            Text(if (folder == null) "Documents/FluidCamera" else (folder?.lastPathSegment?.substringAfter(':') ?: ""), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // The full destination, so it's clear where the scan ends up.
+            Text(when {
+                folder != null -> folder?.lastPathSegment?.substringAfter(':') ?: ""
+                fmt == DocScan.Format.PDF -> stringResource(R.string.doc_dest_pdf)
+                fmt == DocScan.Format.IMAGES -> stringResource(R.string.doc_dest_images)
+                else -> stringResource(R.string.doc_dest_pdf) + "\n" + stringResource(R.string.doc_dest_images)
+            }, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val b = busy
             Button(onClick = {
                 busy = 0
                 scope.launch {
                     val written = withContext(Dispatchers.Default) { DocScan.save(ctx, fmt, size, folder) { i -> scope.launch { busy = i + 1 } } }
                     busy = null
-                    Toast.makeText(ctx, if (written > 0) ctx.getString(R.string.doc_saved, if (folder == null) "Documents/FluidCamera" else ctx.getString(R.string.doc_your_folder)) else ctx.getString(R.string.doc_save_failed), Toast.LENGTH_LONG).show()
-                    if (written > 0) { DocScan.clear(ctx); onSaved() }
+                    if (written.isEmpty()) Toast.makeText(ctx, ctx.getString(R.string.doc_save_failed), Toast.LENGTH_LONG).show()
+                    else { done = written; where = when {
+                        folder != null -> ctx.getString(R.string.doc_your_folder)
+                        written.first().second == "application/pdf" -> ctx.getString(R.string.doc_where_pdf)
+                        else -> ctx.getString(R.string.doc_where_images)
+                    } }
                 }
             }, enabled = b == null, modifier = Modifier.fillMaxWidth()) {
                 if (b != null) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.doc_saving, b, n)) }

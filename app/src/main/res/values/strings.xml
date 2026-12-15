@@ -504,4 +504,12 @@
     <string name="doc_adjust_hint2">Drag a corner or an edge anywhere. Any shape works.</string>
     <string name="doc_zoom_out">Zoom out</string>
     <string name="doc_zoom_in">Zoom in</string>
+    <string name="doc_dest_pdf">PDF: Documents › FluidCamera (Android keeps PDFs in Documents or Download)</string>
+    <string name="doc_dest_images">Images: Pictures › FluidCamera › Documents (its own album in your gallery)</string>
+    <string name="doc_where_pdf">Documents › FluidCamera</string>
+    <string name="doc_where_images">Pictures › FluidCamera › Documents</string>
+    <plurals name="doc_files_saved">
+        <item quantity="one">%d file saved.</item>
+        <item quantity="other">%d files saved.</item>
+    </plurals>
 </resources>
