@@ -1,0 +1,3 @@
+- Document mode (Photo > Document): live page edges for documents, ID cards, passports, books and whiteboards, with Auto shutter and gallery import
+- Adjust corners with a loupe, then straighten, filter (Auto, Vivid, Grey, Black & white, Lighten, No shadows), reorder and rename pages
+- Save as PDF, images or both, to Documents/FluidCamera or a folder you pick. All on the phone
