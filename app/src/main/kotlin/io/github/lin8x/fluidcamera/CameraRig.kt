@@ -592,6 +592,15 @@ class CameraRig(private val context: Context) {
         })
     }
 
+    /** A full-resolution photo to [out] only (no clean-up or saving): Document mode works from this. */
+    fun capturePlain(out: File, done: (Boolean) -> Unit) {
+        val ic = imageCapture ?: return done(false)
+        ic.takePicture(ImageCapture.OutputFileOptions.Builder(out).build(), io, object : ImageCapture.OnImageSavedCallback {
+            override fun onImageSaved(output: ImageCapture.OutputFileResults) { main.execute { done(true) } }
+            override fun onError(e: ImageCaptureException) { Log.w(TAG, "Document shot failed", e); out.delete(); main.execute { done(false) } }
+        })
+    }
+
     /** Draws the photo frame into [tmp]; first saves the photo without it as "<name>_noframe.jpg" if [keepPlain]. */
     private fun applyFrame(tmp: File, name: String, frame: String, keepPlain: Boolean, saveTo: SaveTo, folderUri: String) {
         if (keepPlain) runCatching {

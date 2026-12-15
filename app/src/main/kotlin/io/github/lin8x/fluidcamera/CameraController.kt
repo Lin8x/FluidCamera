@@ -30,7 +30,7 @@ import kotlinx.coroutines.withContext
 enum class Category { PHOTO, VIDEO }
 
 /** Sub-modes in the small row above the Photo / Video switch. Night and Portrait appear only where the phone has them. */
-enum class Mode(val category: Category?) { NIGHT(Category.PHOTO), PORTRAIT(Category.PHOTO), PRO(Category.PHOTO), QR(Category.PHOTO), NORMAL(null), SLOWMO(Category.VIDEO), TIMELAPSE(Category.VIDEO), BACKGROUND(null) }
+enum class Mode(val category: Category?) { NIGHT(Category.PHOTO), PORTRAIT(Category.PHOTO), PRO(Category.PHOTO), QR(Category.PHOTO), DOCUMENT(Category.PHOTO), NORMAL(null), SLOWMO(Category.VIDEO), TIMELAPSE(Category.VIDEO), BACKGROUND(null) }
 
 /**
  * The camera screen's state and actions. Compose reads the state; CameraRig does the camera work.
@@ -93,6 +93,10 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     /** Photo > Normal shows a small pill for a found code; tapping it opens the full card. */
     var qrExpanded by mutableStateOf(false)
     val timelapse = Timelapse()
+    /** Document mode: live page edges, and what happens after a shot. */
+    val doc = DocDetect().also { d -> d.onSteady = { if (mode == Mode.DOCUMENT && DocScan.auto && bound && !docBusy) captureDoc() } }
+    var docBusy by mutableStateOf(false)
+    var onDocShot: (() -> Unit)? = null
     var timelapseMs by mutableStateOf(prefs.timelapseMs)
     var hasFront by mutableStateOf(true)
     var dualSupported by mutableStateOf(prefs.dualSupported)
@@ -113,7 +117,7 @@ class CameraController(private val context: Context, private val owner: Lifecycl
         if (category == Category.PHOTO) { if (hasNight) add(Mode.NIGHT); if (hasPortrait) add(Mode.PORTRAIT) }
         if (category == Category.VIDEO && hasSlowMo) add(Mode.SLOWMO)
         add(Mode.NORMAL)
-        if (category == Category.PHOTO) add(Mode.PRO)
+        if (category == Category.PHOTO) { add(Mode.DOCUMENT); add(Mode.PRO) }
         if (category == Category.VIDEO) add(Mode.TIMELAPSE)
         if (mode == Mode.QR) add(Mode.QR)
         if (!prefs.hideBg || bgRevealed || mode == Mode.BACKGROUND) add(Mode.BACKGROUND)
@@ -248,11 +252,12 @@ class CameraController(private val context: Context, private val owner: Lifecycl
                         Mode.TIMELAPSE -> if (v) timelapse.analyzer else null
                         // Photo > Normal also reads QR codes (switch in the top bar), unless HDR or dual camera needs the camera.
                         Mode.NORMAL -> if (!v && !background && qrInPhoto && !hdr && !dual) qr.analyzer else null
+                        Mode.DOCUMENT -> doc.analyzer
                         else -> null
                     },
                     analysisSize = if (mode == Mode.TIMELAPSE) android.util.Size(1920, 1080) else android.util.Size(1280, 720),
                     analysisRgba = mode == Mode.TIMELAPSE,
-                    ratio = if (video) Ratio.R16_9 else ratio, quality = quality, extension = ext,
+                    ratio = if (video) Ratio.R16_9 else if (mode == Mode.DOCUMENT) Ratio.R4_3 else ratio, quality = quality, extension = ext,
                     dual = dual && mode == Mode.NORMAL && !background, pipPreview = pipView?.surfaceProvider, targetRotation = intArrayOf(Surface.ROTATION_0, Surface.ROTATION_90, Surface.ROTATION_180, Surface.ROTATION_270)[deviceRotation],
                 ))
                 if (dual && mode == Mode.NORMAL && !background) {
@@ -261,6 +266,7 @@ class CameraController(private val context: Context, private val owner: Lifecycl
                 }
                 if (!useFront) prefs.rearMinZoom = info.minZoom
                 proCaps = rig.pro
+                if (mode == Mode.DOCUMENT) docReady()
                 if (mode == Mode.SLOWMO && !rig.slowMoOn) notice = R.string.notice_slowmo_failed
                 if (mode == Mode.PRO) rig.applyManual(manual)
                 bound = true
@@ -394,6 +400,7 @@ class CameraController(private val context: Context, private val owner: Lifecycl
             return
         }
         if (!bound) return
+        if (mode == Mode.DOCUMENT && !video) { captureDoc(); return }
         if (video && mode == Mode.TIMELAPSE) { if (recording) stopTimelapse() else startTimelapse(); return }
         if (video) { if (recording) stopVideo() else startVideo(onNeedMic); return }
         if (countdown > 0) { timerJob?.cancel(); countdown = 0; return }
@@ -450,6 +457,26 @@ class CameraController(private val context: Context, private val owner: Lifecycl
         if (ok) { playSound(MediaActionSound.START_VIDEO_RECORDING); recording = true; recordStart = SystemClock.elapsedRealtime() }
         else notice = R.string.notice_video_failed
     }
+
+    /** Document mode: a full-resolution shot with the corners seen at that moment, then the adjust screen. */
+    fun captureDoc() {
+        if (docBusy || !bound) return
+        docBusy = true
+        val found = doc.quad
+        val f = DocScan.newFile(context)
+        shutterTick++
+        playSound(MediaActionSound.SHUTTER_CLICK)
+        doc.enabled = false
+        rig.capturePlain(f) { ok ->
+            docBusy = false
+            doc.reset()
+            if (ok) { DocScan.startShot(f, found); onDocShot?.invoke() }
+            else { doc.enabled = true; notice = R.string.notice_photo_failed }
+        }
+    }
+
+    /** Back in Document mode on the camera: look for the next page. */
+    fun docReady() { doc.reset(); doc.enabled = true }
 
     fun setTimelapseInterval(ms: Long) { timelapseMs = ms; prefs.timelapseMs = ms }
 

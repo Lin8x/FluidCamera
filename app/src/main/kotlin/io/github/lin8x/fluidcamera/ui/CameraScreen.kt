@@ -137,6 +137,7 @@ import io.github.lin8x.fluidcamera.BgKind
 import io.github.lin8x.fluidcamera.BgState
 import io.github.lin8x.fluidcamera.CameraController
 import io.github.lin8x.fluidcamera.Category
+import io.github.lin8x.fluidcamera.DocScan
 import io.github.lin8x.fluidcamera.Light
 import io.github.lin8x.fluidcamera.Mode
 import io.github.lin8x.fluidcamera.Prefs
@@ -164,6 +165,8 @@ fun CameraScreen(
     onAllowCamera: () -> Unit,
     onNeedMic: () -> Unit,
     onNeedNotifications: () -> Unit,
+    onDocImport: () -> Unit = {},
+    onDocPages: () -> Unit = {},
 ) {
     val view = LocalView.current
     val bg by BgState.status.collectAsState()
@@ -180,7 +183,7 @@ fun CameraScreen(
         // Small phones, split screen and big text: fewer icons up top, tighter spacing below.
         val narrow = sw < 400.dp
         val short = sh < 600.dp
-        val r = if (c.video) 9f / 16f else c.ratio.w.toFloat() / c.ratio.h
+        val r = if (c.video) 9f / 16f else if (c.mode == Mode.DOCUMENT) 3f / 4f else c.ratio.w.toFloat() / c.ratio.h
         var fw = sw; var fh = sw / r
         if (fh > sh) { fh = sh; fw = sh * r }
         val photoTop = 56.dp + if (moreTop && hasMore(c, narrow)) 52.dp else 0.dp
@@ -225,9 +228,10 @@ fun CameraScreen(
                 CategorySwitch(c)
                 // Shutter row
                 Row(Modifier.fillMaxWidth().padding(top = if (short) 4.dp else 12.dp, bottom = if (short) 8.dp else 20.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    Thumb(c, iconRot) { if (c.background) onBgCaptures() else onReview() }
+                    Thumb(c, iconRot) { if (c.background) onBgCaptures() else if (c.mode == Mode.DOCUMENT && DocScan.pages.isNotEmpty()) onDocPages() else onReview() }
                     Shutter(c, bg != null) { view.tick(strong = true); c.shutter(onNeedMic, onNeedNotifications) }
                     if (c.video && !c.background) SnapButton(c) { view.tick(); c.takePhoto() }
+                    else if (c.mode == Mode.DOCUMENT) RoundIcon(Icons.Filled.PhotoLibrary, stringResource(R.string.doc_import), Modifier.rotate(iconRot), enabled = !c.docBusy) { view.tick(); onDocImport() }
                     else RoundIcon(Icons.Filled.Cameraswitch, stringResource(R.string.switch_camera), Modifier.rotate(iconRot), enabled = c.hasFront && !c.recording && bg == null && !c.background) {
                         view.tick(); c.flip()
                     }
@@ -410,6 +414,7 @@ private fun Viewfinder(c: CameraController, bgRunning: Boolean, onBgSettings: ()
         }
         // The photo frame, live, exactly as it will be drawn into the photo.
         FrameOverlay(c)
+        if (c.mode == Mode.DOCUMENT && !c.video && !c.background) DocCameraOverlay(c)
         if (c.extraCrop > 1.01f && !c.background) MiniMap(c)
         // Dual photo: the second camera's live view, where it will sit in the photo (top right, rounded).
         if (c.dual && !c.video && !c.background && c.mode == Mode.NORMAL) {
@@ -638,7 +643,7 @@ private fun ModeStrip(c: CameraController) {
         verticalAlignment = Alignment.CenterVertically) {
         itemsIndexed(modes) { _, m ->
             val on = m == c.mode
-            val label = stringResource(when (m) { Mode.NIGHT -> R.string.mode_night; Mode.PORTRAIT -> R.string.mode_portrait; Mode.NORMAL -> R.string.mode_normal; Mode.BACKGROUND -> R.string.mode_background; Mode.PRO -> R.string.mode_pro; Mode.QR -> R.string.mode_qr; Mode.SLOWMO -> R.string.mode_slowmo; Mode.TIMELAPSE -> R.string.mode_timelapse }).let { if (m == Mode.BACKGROUND) bgLabel ?: it else it }
+            val label = stringResource(when (m) { Mode.NIGHT -> R.string.mode_night; Mode.PORTRAIT -> R.string.mode_portrait; Mode.NORMAL -> R.string.mode_normal; Mode.BACKGROUND -> R.string.mode_background; Mode.PRO -> R.string.mode_pro; Mode.QR -> R.string.mode_qr; Mode.SLOWMO -> R.string.mode_slowmo; Mode.TIMELAPSE -> R.string.mode_timelapse; Mode.DOCUMENT -> R.string.mode_document }).let { if (m == Mode.BACKGROUND) bgLabel ?: it else it }
             Text(label, color = if (on) Brand.accentOnDark else Color.White.copy(alpha = if (c.recording) .35f else .85f),
                 fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp,
                 modifier = Modifier.minimumInteractiveComponentSize().clip(RoundedCornerShape(50)).background(if (on && m == Mode.BACKGROUND) Color.White.copy(alpha = .12f) else Color.Transparent)

@@ -39,6 +39,7 @@ import io.github.lin8x.fluidcamera.ui.CameraTheme
 import io.github.lin8x.fluidcamera.ui.LockGate
 import io.github.lin8x.fluidcamera.ui.LockSetupScreen
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.withContext
 import io.github.lin8x.fluidcamera.ui.FluidTheme
 import io.github.lin8x.fluidcamera.ui.ReviewScreen
 import io.github.lin8x.fluidcamera.ui.SettingsScreen
@@ -69,6 +70,8 @@ sealed interface Screen {
     data class LockSetup(val area: LockArea, val kind: LockKind) : Screen
     /** Unlock only (from Settings), then back. */
     data class Unlock(val area: LockArea) : Screen
+    data object DocAdjust : Screen
+    data object DocPages : Screen
 }
 
 class MainActivity : ComponentActivity() {
@@ -92,6 +95,22 @@ class MainActivity : ComponentActivity() {
         if (res.isNotEmpty()) camera.rebind()
     }
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    /** Document mode: scan a photo from the gallery (copied into the scan's own folder, then the adjust screen). */
+    private val pickDoc = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            val f = DocScan.newFile(this@MainActivity)
+            val found = withContext(Dispatchers.IO) {
+                runCatching {
+                    contentResolver.openInputStream(uri)!!.use { inp -> f.outputStream().use { inp.copyTo(it) } }
+                    DocScan.decode(f, 800)?.let { b -> io.github.lin8x.fluidcamera.DocDetect.inBitmap(b).also { b.recycle() } }
+                }.getOrNull()
+            }
+            if (!f.exists() || f.length() == 0L) return@launch
+            DocScan.startShot(f, found)
+            push(Screen.DocAdjust)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0))
@@ -99,6 +118,7 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         camera = CameraController(this, this)
         camera.onNeedBgUnlock = { push(Screen.BgUnlock) }
+        camera.onDocShot = { push(Screen.DocAdjust) }
         lifecycleScope.launch(Dispatchers.Main) { camera.probe() }
         handle(intent)
         if (!camera.hasCameraPermission && intent?.hasExtra(EXTRA_ASK_BG) != true) askCamera.launch(Manifest.permission.CAMERA)
@@ -121,7 +141,9 @@ class MainActivity : ComponentActivity() {
                             onBgCaptures = { push(Screen.BgCaptures) },
                             onAllowCamera = { askCamera.launch(Manifest.permission.CAMERA) },
                             onNeedMic = { askMic.launch(Manifest.permission.RECORD_AUDIO) },
-                            onNeedNotifications = { if (android.os.Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) })
+                            onNeedNotifications = { if (android.os.Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                            onDocImport = { pickDoc.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                            onDocPages = { push(Screen.DocPages) })
                     }
                     Screen.Review -> LockGate(LockArea.PHOTOS, onBack = ::pop) { CameraTheme { ReviewScreen(onBack = ::pop) } }
                     Screen.Settings -> FluidTheme { SettingsScreen(onBack = ::pop, onBackground = { push(Screen.BgSettings(camera.bgKind)) }, onAbout = { push(Screen.About) }, onSetLock = { a, k -> push(Screen.LockSetup(a, k)) }, onUnlock = { push(Screen.Unlock(it)) }) }
@@ -135,6 +157,29 @@ class MainActivity : ComponentActivity() {
                     }
                     is Screen.LockSetup -> LockSetupScreen(s.area, s.kind) { pop() }
                     is Screen.Unlock -> LockGate(s.area, onBack = ::pop) { LaunchedEffect(Unit) { pop() } }
+                    Screen.DocAdjust -> io.github.lin8x.fluidcamera.ui.DocAdjustScreen(
+                        onRetake = { DocScan.pending = null; DocScan.editing = null; pop(); camera.docReady() },
+                        onNext = {
+                            val editing = DocScan.editing != null
+                            val done = DocScan.commitPending()
+                            pop()
+                            when {
+                                editing -> {}
+                                !done -> { camera.notice = R.string.doc_flip_card; camera.docReady() } // ID card: now the back
+                                else -> { if (stack.last() != Screen.DocPages) push(Screen.DocPages) }
+                            }
+                        })
+                    Screen.DocPages -> io.github.lin8x.fluidcamera.ui.DocPagesScreen(
+                        onClose = { while (stack.last() != Screen.Camera) pop(); camera.docReady() },
+                        onAddPage = { while (stack.last() != Screen.Camera) pop(); camera.docReady() },
+                        onCrop = { i ->
+                            DocScan.pages.getOrNull(i)?.let { p ->
+                                DocScan.pending = io.github.lin8x.fluidcamera.DocPage(p.file, p.quad, p.filter, p.rot, p.type, found = p.found)
+                                DocScan.editing = i; DocScan.pendingIsBack = false
+                                push(Screen.DocAdjust)
+                            }
+                        },
+                        onSaved = { while (stack.last() != Screen.Camera) pop(); camera.docReady() })
                 }
             }
             // The update dialog: over the camera, Settings or About, never during a recording or on a locked screen.
