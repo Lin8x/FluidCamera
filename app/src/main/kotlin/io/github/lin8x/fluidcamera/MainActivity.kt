@@ -119,6 +119,7 @@ class MainActivity : ComponentActivity() {
         camera = CameraController(this, this)
         camera.onNeedBgUnlock = { push(Screen.BgUnlock) }
         camera.onDocShot = { push(Screen.DocAdjust) }
+        camera.onDocPages = { push(Screen.DocPages) }
         lifecycleScope.launch(Dispatchers.Main) { camera.probe() }
         handle(intent)
         if (!camera.hasCameraPermission && intent?.hasExtra(EXTRA_ASK_BG) != true) askCamera.launch(Manifest.permission.CAMERA)

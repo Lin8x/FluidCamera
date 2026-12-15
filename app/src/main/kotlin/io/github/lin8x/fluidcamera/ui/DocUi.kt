@@ -39,6 +39,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.CenterFocusStrong
@@ -174,8 +175,13 @@ fun DocCameraOverlay(c: CameraController) {
             Spacer(Modifier.width(4.dp))
             Text(stringResource(R.string.doc_auto), color = if (DocScan.auto) Color.Black else Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
-        if (DocScan.pages.isNotEmpty()) Text(pluralPages(DocScan.pages.size), color = Color.White, fontSize = 12.sp,
-            modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = .55f)).padding(horizontal = 10.dp, vertical = 6.dp))
+        // Pages so far, and the way back to the document.
+        if (DocScan.pages.isNotEmpty() && DocScan.awaitingBack == null) Row(Modifier.align(Alignment.BottomStart).padding(8.dp).minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(50)).background(Accent).clickable { c.onDocPages?.invoke() }.padding(horizontal = 12.dp, vertical = 6.dp)
+            .semantics { role = Role.Button }, verticalAlignment = Alignment.CenterVertically) {
+            Text(pluralPages(DocScan.pages.size) + " · " + stringResource(R.string.doc_done), color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.width(4.dp)); Icon(Icons.Filled.Check, null, tint = Color.Black, modifier = Modifier.size(16.dp))
+        }
     }
 }
 
@@ -393,6 +399,11 @@ fun DocPagesScreen(onClose: () -> Unit, onAddPage: () -> Unit, onCrop: (Int) -> 
                         Text("${i + 1}", fontSize = 11.sp, color = Color.White, modifier = Modifier.align(Alignment.BottomEnd).background(Color.Black.copy(alpha = .6f)).padding(horizontal = 4.dp))
                     }
                 }
+                // Add another page: back to the camera, same document.
+                Box(Modifier.size(52.dp, 68.dp).clip(RoundedCornerShape(6.dp)).border(2.dp, Accent.copy(alpha = .7f), RoundedCornerShape(6.dp))
+                    .clickable(onClick = onAddPage).semantics { role = Role.Button }, contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Add, stringResource(R.string.doc_add_page), tint = Accent, modifier = Modifier.size(28.dp))
+                }
                 if (pages.size > 1) {
                     IconButton(onClick = { if (cur > 0) { val p = pages.removeAt(cur); pages.add(cur - 1, p); cur-- } }, enabled = cur > 0) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.doc_move_left))
@@ -408,9 +419,9 @@ fun DocPagesScreen(onClose: () -> Unit, onAddPage: () -> Unit, onCrop: (Int) -> 
                     if (all) pages.forEach { it.filter = f; it.version++ } else { page.filter = f; page.version++ }
                 }, label = { Text(filterName(f)) })
             }
-            Row(Modifier.minimumInteractiveComponentSize().clickable { all = !all }.padding(horizontal = 16.dp).semantics { role = Role.Checkbox }, verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (all) Icons.Filled.CheckBox else Icons.Filled.CheckBoxOutlineBlank, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.doc_all_pages), fontSize = 14.sp)
+            Row(Modifier.clickable { all = !all }.padding(horizontal = 4.dp).semantics { role = Role.Checkbox }, verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Checkbox(checked = all, onCheckedChange = { all = it })
+                Text(stringResource(R.string.doc_all_pages), fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground)
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).navigationBarsPadding().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
                 ActionButton(Icons.Filled.Crop, stringResource(R.string.doc_crop)) { onCrop(cur) }

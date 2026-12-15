@@ -97,6 +97,8 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     val doc = DocDetect().also { d -> d.onSteady = { if (mode == Mode.DOCUMENT && DocScan.auto && bound && !docBusy) captureDoc() } }
     var docBusy by mutableStateOf(false)
     var onDocShot: (() -> Unit)? = null
+    /** Back to the document's pages (from the camera's "N pages · Done"). */
+    var onDocPages: (() -> Unit)? = null
     var timelapseMs by mutableStateOf(prefs.timelapseMs)
     var hasFront by mutableStateOf(true)
     var dualSupported by mutableStateOf(prefs.dualSupported)

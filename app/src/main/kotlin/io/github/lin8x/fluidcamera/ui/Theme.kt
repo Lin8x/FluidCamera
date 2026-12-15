@@ -50,14 +50,21 @@ private val Light = lightColorScheme(
 @Composable
 fun FluidTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     SystemBars(lightBackground = !dark)
-    MaterialTheme(colorScheme = if (dark) Dark else Light, content = content)
+    val scheme = if (dark) Dark else Light
+    // Text, icons and checkboxes drawn straight on the screen (not inside a Surface) take the theme's colour,
+    // so nothing comes out black on a dark screen.
+    MaterialTheme(colorScheme = scheme) {
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides scheme.onBackground, content = content)
+    }
 }
 
 /** The camera itself is always dark, like every camera app. */
 @Composable
 fun CameraTheme(content: @Composable () -> Unit) {
     SystemBars(lightBackground = false)
-    MaterialTheme(colorScheme = Dark, content = content)
+    MaterialTheme(colorScheme = Dark) {
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Dark.onBackground, content = content)
+    }
 }
 
 /** Dark status bar icons on light screens, light icons on dark ones. */
