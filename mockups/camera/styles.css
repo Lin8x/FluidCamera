@@ -414,3 +414,5 @@ button.badge{color:#fff;font-size:13px;font-weight:600}
 .qrpill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qrpill button{color:#5fd4d0;font-weight:600;padding:6px 8px;background:none}
 .qrpill button[data-a=qrclose]{color:#fff}
+
+.pstrip .padd{border:2px dashed #5fd4d0;color:#5fd4d0;display:grid;place-items:center;border-radius:6px;min-width:44px}
