@@ -501,4 +501,7 @@
     <string name="doc_saved">Saved to %1$s</string>
     <string name="doc_save_failed">Couldn\'t save the scan</string>
     <string name="doc_saving">Saving %1$d of %2$d…</string>
+    <string name="doc_adjust_hint2">Drag a corner or an edge anywhere. Any shape works.</string>
+    <string name="doc_zoom_out">Zoom out</string>
+    <string name="doc_zoom_in">Zoom in</string>
 </resources>

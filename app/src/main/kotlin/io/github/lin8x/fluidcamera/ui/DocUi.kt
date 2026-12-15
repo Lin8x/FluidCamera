@@ -194,64 +194,80 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawQuad(q: Quad, w
 }
 
 /**
- * Adjust corners: drag a corner (or an edge, which moves both its corners). A loupe shows the spot under your
- * finger, and corners snap to the edges that were found. Auto, Whole photo, Rotate, Retake, Next/Done.
+ * Adjust corners, CamScanner-style: drag any corner or edge exactly where you want it (no snapping), into any
+ * shape at all. A loupe shows the spot under your finger. Reopening Crop starts from the corners you set, zoomed
+ * to them; only Auto re-detects. Auto, Whole photo, Rotate, Retake, Next/Done.
  */
 @Composable
 fun DocAdjustScreen(onRetake: () -> Unit, onNext: () -> Unit) {
     val page = DocScan.pending ?: return
     var quad by remember(page) { mutableStateOf(page.quad.map { PointF(it.x, it.y) }) }
     var rot by remember(page) { mutableIntStateOf(page.rot) }
-    val bmp by produceState<Bitmap?>(null, page.file) { value = withContext(Dispatchers.IO) { DocScan.decode(page.file, 1600) } }
+    // Crop from Pages opens zoomed to your selection; "Zoom out" shows the whole photo.
+    var zoomed by remember(page) { mutableStateOf(DocScan.editing != null) }
+    val bmp by produceState<Bitmap?>(null, page.file) { value = withContext(Dispatchers.IO) { DocScan.decode(page.file, 2000) } }
     var drag by remember { mutableStateOf<Offset?>(null) }
     val density = LocalDensity.current
     FluidTheme(dark = true) {
         Column(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(WindowInsets.safeDrawing)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onRetake) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.doc_retake), tint = Color.White) }
-                Column {
+                Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.doc_adjust), color = Color.White, fontWeight = FontWeight.SemiBold)
                     val n = DocScan.editing?.let { it + 1 } ?: (DocScan.pages.size + 1)
                     Text(stringResource(if (DocScan.pendingIsBack) R.string.doc_back_of_card else R.string.doc_page_n, n) + " · " + typeName(page.type),
                         color = Color.White.copy(alpha = .6f), fontSize = 12.sp)
                 }
+                TextButton(onClick = { zoomed = !zoomed }) { Text(stringResource(if (zoomed) R.string.doc_zoom_out else R.string.doc_zoom_in), color = Color.White) }
             }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
                 val b = bmp
                 if (b == null) CircularProgressIndicator(color = Accent)
                 else {
-                    val ar = b.width.toFloat() / b.height
+                    // The part of the photo on screen (0..1): all of it, or your selection with a margin.
+                    val view = remember(zoomed, b) {
+                        if (!zoomed) floatArrayOf(0f, 0f, 1f, 1f) else {
+                            val xs = quad.map { it.x }; val ys = quad.map { it.y }
+                            val mx = (xs.max() - xs.min()) * 0.15f + 0.03f; val my = (ys.max() - ys.min()) * 0.15f + 0.03f
+                            val l = (xs.min() - mx).coerceAtLeast(0f); val t = (ys.min() - my).coerceAtLeast(0f)
+                            val r = (xs.max() + mx).coerceAtMost(1f); val bt = (ys.max() + my).coerceAtMost(1f)
+                            floatArrayOf(l, t, r - l, bt - t)
+                        }
+                    }
+                    val vx = view[0]; val vy = view[1]; val vw = view[2]; val vh = view[3]
+                    val ar = (vw * b.width) / (vh * b.height)
                     val boxW = if (maxWidth / maxHeight > ar) maxHeight * ar else maxWidth
                     val boxH = boxW / ar
+                    val img = remember(b) { b.asImageBitmap() }
                     Box(Modifier.size(boxW, boxH)) {
-                        Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
                         val wPx = with(density) { boxW.toPx() }; val hPx = with(density) { boxH.toPx() }
-                        val grab = with(density) { 36.dp.toPx() }; val snap = with(density) { 20.dp.toPx() }
-                        Canvas(Modifier.fillMaxSize().pointerInput(page) {
+                        fun toScreen(p: PointF) = Offset((p.x - vx) / vw * wPx, (p.y - vy) / vh * hPx)
+                        val grab = with(density) { 48.dp.toPx() }
+                        Canvas(Modifier.fillMaxSize().pointerInput(page, zoomed) {
                             var which = -1
                             detectDragGestures(
                                 onDragStart = { o ->
-                                    // Corners 0..3 first, then edge middles 4..7.
-                                    val pts = quad.map { Offset(it.x * wPx, it.y * hPx) } +
-                                        (0..3).map { i -> val a = quad[i]; val n = quad[(i + 1) % 4]; Offset((a.x + n.x) / 2 * wPx, (a.y + n.y) / 2 * hPx) }
+                                    // Corners 0..3, then edge middles 4..7; the nearest one to the finger wins.
+                                    val pts = quad.map { toScreen(it) } +
+                                        (0..3).map { i -> val a = quad[i]; val n = quad[(i + 1) % 4]; toScreen(PointF((a.x + n.x) / 2, (a.y + n.y) / 2)) }
                                     which = pts.indices.minBy { (pts[it] - o).getDistance() }.takeIf { (pts[it] - o).getDistance() < grab } ?: -1
-                                    drag = o
+                                    drag = if (which >= 0) pts[which] else null
                                 },
                                 onDrag = { ch, d ->
                                     ch.consume()
                                     if (which < 0) return@detectDragGestures
-                                    val dx = d.x / wPx; val dy = d.y / hPx
+                                    val dx = d.x / wPx * vw; val dy = d.y / hPx * vh
                                     val q = quad.map { PointF(it.x, it.y) }.toMutableList()
                                     if (which < 4) {
-                                        var nx = (q[which].x + dx).coerceIn(0f, 1f); var ny = (q[which].y + dy).coerceIn(0f, 1f)
-                                        page.found?.get(which)?.let { f -> if (hypot((f.x - nx) * wPx, (f.y - ny) * hPx) < snap) { nx = f.x; ny = f.y } }
-                                        q[which] = PointF(nx, ny)
-                                        drag = Offset(nx * wPx, ny * hPx)
+                                        // Exactly where the finger goes, kept inside the photo. No snapping, any shape.
+                                        q[which] = PointF((q[which].x + dx).coerceIn(0f, 1f), (q[which].y + dy).coerceIn(0f, 1f))
+                                        drag = toScreen(q[which])
                                     } else {
+                                        // An edge moves both its corners together, freely.
                                         val i = which - 4; val j = (i + 1) % 4
                                         q[i] = PointF((q[i].x + dx).coerceIn(0f, 1f), (q[i].y + dy).coerceIn(0f, 1f))
                                         q[j] = PointF((q[j].x + dx).coerceIn(0f, 1f), (q[j].y + dy).coerceIn(0f, 1f))
-                                        drag = Offset((q[i].x + q[j].x) / 2 * wPx, (q[i].y + q[j].y) / 2 * hPx)
+                                        drag = toScreen(PointF((q[i].x + q[j].x) / 2, (q[i].y + q[j].y) / 2))
                                     }
                                     quad = q
                                 },
@@ -259,28 +275,31 @@ fun DocAdjustScreen(onRetake: () -> Unit, onNext: () -> Unit) {
                                 onDragCancel = { drag = null; which = -1 },
                             )
                         }) {
-                            drawQuad(quad, size.width, size.height, dim = true)
+                            drawImage(img, srcOffset = IntOffset((vx * b.width).toInt(), (vy * b.height).toInt()),
+                                srcSize = IntSize((vw * b.width).toInt().coerceAtLeast(1), (vh * b.height).toInt().coerceAtLeast(1)),
+                                dstSize = IntSize(size.width.toInt(), size.height.toInt()))
+                            val sq = quad.map { val o = toScreen(it); PointF(o.x / size.width, o.y / size.height) }
+                            drawQuad(sq, size.width, size.height, dim = true)
                             for (i in 0..3) {
-                                val a = quad[i]; val n = quad[(i + 1) % 4]
-                                drawCircle(Color.White, 9.dp.toPx(), Offset(a.x * size.width, a.y * size.height))
-                                drawCircle(Accent, 9.dp.toPx(), Offset(a.x * size.width, a.y * size.height), style = Stroke(2.dp.toPx()))
-                                drawRoundRect(Color.White, Offset((a.x + n.x) / 2 * size.width - 7.dp.toPx(), (a.y + n.y) / 2 * size.height - 7.dp.toPx()),
+                                val a = toScreen(quad[i]); val n = toScreen(quad[(i + 1) % 4])
+                                drawCircle(Color.White, 9.dp.toPx(), a)
+                                drawCircle(Accent, 9.dp.toPx(), a, style = Stroke(2.dp.toPx()))
+                                drawRoundRect(Color.White, Offset((a.x + n.x) / 2 - 7.dp.toPx(), (a.y + n.y) / 2 - 7.dp.toPx()),
                                     Size(14.dp.toPx(), 14.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(7.dp.toPx()))
                             }
                         }
                         // The loupe: 2.5× around the finger, on the far side so the finger doesn't cover it.
                         drag?.let { at ->
-                            val img = b.asImageBitmap()
                             val r = with(density) { 56.dp.toPx() }
                             val left = at.x > wPx / 2
                             Canvas(Modifier.offset { IntOffset(if (left) 8 else (wPx - 2 * r - 8).toInt(), 8) }.size(112.dp)) {
-                                val sx = at.x / wPx * b.width; val sy = at.y / hPx * b.height
-                                val span = (b.width / wPx) * size.width / 2.5f
+                                val sx = (vx + at.x / wPx * vw) * b.width; val sy = (vy + at.y / hPx * vh) * b.height
+                                val span = (vw * b.width / wPx) * size.width / 2.5f
                                 val circle = Path().apply { addOval(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height)) }
                                 clipPath(circle) {
                                     drawRect(Color.Black)
                                     drawImage(img, srcOffset = IntOffset((sx - span / 2).toInt().coerceIn(0, b.width - 1), (sy - span / 2).toInt().coerceIn(0, b.height - 1)),
-                                        srcSize = IntSize(span.toInt().coerceAtMost(b.width), span.toInt().coerceAtMost(b.height)), dstSize = IntSize(size.width.toInt(), size.height.toInt()))
+                                        srcSize = IntSize(span.toInt().coerceIn(1, b.width), span.toInt().coerceIn(1, b.height)), dstSize = IntSize(size.width.toInt(), size.height.toInt()))
                                 }
                                 drawCircle(Accent, size.width / 2, style = Stroke(2.dp.toPx()))
                                 drawLine(Color.White, Offset(size.width / 2 - 10, size.height / 2), Offset(size.width / 2 + 10, size.height / 2), 1.5f)
@@ -290,11 +309,15 @@ fun DocAdjustScreen(onRetake: () -> Unit, onNext: () -> Unit) {
                     }
                 }
             }
-            Text(stringResource(R.string.doc_adjust_hint), color = Color.White.copy(alpha = .6f), fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(horizontal = 16.dp))
+            Text(stringResource(R.string.doc_adjust_hint2), color = Color.White.copy(alpha = .6f), fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(horizontal = 16.dp))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically) {
-                ActionButton(Icons.Filled.AutoFixHigh, stringResource(R.string.doc_auto_corners)) { page.found?.let { f -> quad = f.map { PointF(it.x, it.y) } } }
-                ActionButton(Icons.Filled.CropFree, stringResource(R.string.doc_whole)) { quad = DocScan.WHOLE }
+                // Auto is the only thing that re-detects the edges.
+                ActionButton(Icons.Filled.AutoFixHigh, stringResource(R.string.doc_auto_corners)) {
+                    val f = page.found ?: bmp?.let { io.github.lin8x.fluidcamera.DocDetect.inBitmap(it) }?.also { page.found = it }
+                    f?.let { quad = it.map { p -> PointF(p.x, p.y) }; zoomed = false }
+                }
+                ActionButton(Icons.Filled.CropFree, stringResource(R.string.doc_whole)) { quad = DocScan.WHOLE; zoomed = false }
                 ActionButton(Icons.Filled.RotateRight, stringResource(R.string.doc_rotate)) { rot = (rot + 90) % 360 }
                 ActionButton(Icons.Filled.Replay, stringResource(R.string.doc_retake), onRetake)
                 Button(onClick = { page.quad = quad; page.rot = rot; onNext() }) {

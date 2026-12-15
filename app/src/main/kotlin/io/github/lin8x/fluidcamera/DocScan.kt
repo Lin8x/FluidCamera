@@ -119,7 +119,7 @@ object DocScan {
     /** Straightens [quad] of [src] into a flat rectangle (fixed shape for ID cards and passports). */
     fun warp(src: Bitmap, quad: Quad, type: DocType, maxLong: Int): Bitmap {
         val w = src.width.toFloat(); val h = src.height.toFloat()
-        val p = quad.map { PointF(it.x * w, it.y * h) }
+        val p = untangle(quad).map { PointF(it.x * w, it.y * h) }
         val top = hypot(p[1].x - p[0].x, p[1].y - p[0].y); val bottom = hypot(p[2].x - p[3].x, p[2].y - p[3].y)
         val left = hypot(p[3].x - p[0].x, p[3].y - p[0].y); val right = hypot(p[2].x - p[1].x, p[2].y - p[1].y)
         var ow = max(top, bottom); var oh = max(left, right)
@@ -136,6 +136,22 @@ object DocScan {
             floatArrayOf(0f, 0f, ow, 0f, ow, oh, 0f, oh), 0, 4)
         Canvas(out).drawBitmap(src, m, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
         return out
+    }
+
+    /**
+     * Any four corners are accepted. If they cross over (a bow-tie), they're put back in order around their middle,
+     * starting top-left, so the page still comes out flat instead of being refused.
+     */
+    fun untangle(q: Quad): Quad {
+        fun cross(a: PointF, b: PointF, c: PointF, d: PointF): Boolean {
+            fun s(p: PointF, q: PointF, r: PointF) = (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x)
+            return s(a, b, c) * s(a, b, d) < 0 && s(c, d, a) * s(c, d, b) < 0
+        }
+        if (!cross(q[0], q[1], q[2], q[3]) && !cross(q[1], q[2], q[3], q[0])) return q
+        val cx = q.sumOf { it.x.toDouble() } / 4; val cy = q.sumOf { it.y.toDouble() } / 4
+        val sorted = q.sortedBy { Math.atan2(it.y - cy, it.x - cx) }
+        val start = sorted.indices.minBy { sorted[it].x + sorted[it].y }
+        return List(4) { sorted[(start + it) % 4] }
     }
 
     /** The finished page as a bitmap: straightened, turned and filtered. */
