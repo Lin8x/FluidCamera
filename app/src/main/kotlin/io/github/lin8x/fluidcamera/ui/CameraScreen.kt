@@ -104,6 +104,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
@@ -174,6 +175,9 @@ fun CameraScreen(
     val turn = when (c.deviceRotation) { 1 -> 90f; 2 -> 180f; 3 -> -90f; else -> 0f }
     val iconRot by animateFloatAsState(turn, spring(stiffness = 300f), label = "iconRot")
     var moreTop by remember { mutableStateOf(false) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    // Height of the bottom controls, measured, so the Background preview can sit fully above them.
+    var bottomH by remember { mutableStateOf(260.dp) }
 
     if (c.showFrames) FramesSheet(c) { c.showFrames = false }
     // Apple-style framing: the preview is exactly what's captured (4:3 or 1:1 photos under the top bar, 16:9
@@ -187,7 +191,15 @@ fun CameraScreen(
         var fw = sw; var fh = sw / r
         if (fh > sh) { fh = sh; fw = sh * r }
         val photoTop = 56.dp + if (moreTop && hasMore(c, narrow)) 52.dp else 0.dp
-        val top = if (!c.video && r >= 0.7f && fh + photoTop <= sh) photoTop else (sh - fh) / 2
+        var top = if (!c.video && r >= 0.7f && fh + photoTop <= sh) photoTop else (sh - fh) / 2
+        // Background mode: the preview fits between the top bar and the controls (measured), never under them,
+        // because its pills and the start button live in the controls area.
+        if (c.background) {
+            val avail = (sh - photoTop - bottomH).coerceAtLeast(120.dp)
+            fw = sw; fh = sw / r
+            if (fh > avail) { fh = avail; fw = avail * r }
+            top = photoTop + (avail - fh) / 2
+        }
         val spec = spring<androidx.compose.ui.unit.Dp>(stiffness = 500f)
         val aw by animateDpAsState(fw, spec, label = "fw")
         val ah by animateDpAsState(fh, spec, label = "fh")
@@ -197,8 +209,7 @@ fun CameraScreen(
         }
         // Over the frame only where the frame reaches into the controls (tall video, or any photo on a short screen),
         // a soft shade keeps them readable.
-        val controlsHeight = 260.dp
-        val overlaps = top + fh > sh - controlsHeight || top < 56.dp
+        val overlaps = top + fh > sh - bottomH || top < 56.dp
         val shade = if (c.video || overlaps) Color.Black.copy(alpha = .35f) else Color.Transparent
         Column(Modifier.fillMaxSize()) {
             Column(Modifier.background(shade)) {
@@ -213,7 +224,9 @@ fun CameraScreen(
                 else if (c.mode == Mode.NORMAL && !c.video && c.qrInPhoto && c.qr.result != null)
                     Box(Modifier.align(Alignment.BottomCenter)) { if (c.qrExpanded) QrCard(c) else QrPill(c) }
             }
-            Column(Modifier.background(shade)) {
+            Column(Modifier.background(shade).onSizeChanged { bottomH = with(density) { it.height.toDp() } }) {
+                // Background mode's quick settings sit here, above the start button, never over the preview.
+                if (c.background && bg == null && c.hasCameraPermission) BackgroundPills(c, { onBgSettings(c.bgKind) }, Modifier.fillMaxWidth().padding(vertical = 6.dp))
                 if (c.mode == Mode.PRO && c.bound && bg == null && c.hasCameraPermission) ProPanel(c)
                 if (c.mode == Mode.TIMELAPSE && c.video && bg == null && c.hasCameraPermission) TimelapsePanel(c)
                 if (c.mode == Mode.SLOWMO && c.video && c.bound && bg == null) SlowMoLabel(c)
@@ -441,7 +454,6 @@ private fun Viewfinder(c: CameraController, bgRunning: Boolean, onBgSettings: ()
         if (!c.dual) FrameChip(c, Modifier.align(Alignment.TopEnd).padding(8.dp))
         if (c.countdown > 0) Text(c.countdown.toString(), color = Color.White, fontSize = 96.sp, fontWeight = FontWeight.Light, modifier = Modifier.align(Alignment.Center))
         if (c.torch && c.info.torchLevels > 1 && !c.background) TorchSlider(c, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
-        if (c.background && !bgRunning) BackgroundPills(c, onBgSettings, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp))
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = flash.value }.background(Color.Black))
     }
 }
