@@ -1,0 +1,1 @@
+- Fixed: Background mode's preview and settings were overlapped by the Photo/Video switch, mode row and shutter
