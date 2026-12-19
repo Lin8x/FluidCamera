@@ -114,6 +114,11 @@ class StartActivity : Activity() {
 
 /** Home screen widget: a Video row and a Photo row, each with start/stop and three quick controls. */
 class CaptureWidget : AppWidgetProvider() {
+    // Every way Android can (re)show the widget gets the buttons wired up, not just onUpdate.
+    override fun onEnabled(context: Context) { Diag.log(context, "widget: enabled"); updateAll(context) }
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, newOptions: Bundle) { updateAll(context) }
+    override fun onRestored(context: Context, oldIds: IntArray, newIds: IntArray) { updateAll(context) }
+
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         Diag.log(context, "widget: update for ${ids.size} widget(s)")
         val views = build(context)

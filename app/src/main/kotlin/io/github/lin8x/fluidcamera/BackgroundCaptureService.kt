@@ -120,7 +120,7 @@ class BackgroundCaptureService : LifecycleService() {
         if (needMic) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         try {
             startForegroundCompat(kind, types)
-            Diag.log(this, "service: foreground ok (camera=$needCam mic=$needMic, saveTo=${d.saveTo}, quality=${d.quality}, split=${d.splitMinutes}m, stopAfter=${d.stopAfterMinutes}m, battery<${d.stopBatteryPercent}%, free<${d.stopFreeGb}GB)")
+            Diag.log(this, "service: foreground ok (camera=$needCam mic=$needMic, saveTo=${d.saveTo}, quality=${d.quality}, split=${d.splitMinutes}m, stopAfter=${d.stopAfterMinutes}m, battery<${d.stopBatteryPercent}%, free<${d.stopFreeMb}MB)")
         } catch (e: Exception) {
             // Android refuses to start the camera from the background without a visible window.
             Diag.log(this, "service: Android refused to start the foreground service", e)
@@ -267,22 +267,30 @@ class BackgroundCaptureService : LifecycleService() {
     }
 
     /** Stops by itself after the set time, on low battery or when storage runs low. */
+    /**
+     * The stop conditions, checked every 15 s: time limit, low battery (not charging) and low free space where it
+     * saves. A reading that fails or looks wrong never stops a recording, and every decision is in the diagnostics.
+     */
     private fun watchLimits(d: BgDefaults) {
         jobs += lifecycleScope.launch {
             val bm = getSystemService(BatteryManager::class.java)
+            var logged = false
             while (isActive) {
                 delay(15_000)
                 val st = BgState.mutable.value ?: break
                 val mins = (SystemClock.elapsedRealtime() - st.startedAt) / 60_000
-                val battery = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                val battery = runCatching { bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) }.getOrDefault(-1)
+                val charging = runCatching { bm.isCharging }.getOrDefault(true)
                 val free = Media.freeBytes(this@BackgroundCaptureService, d.saveTo)
+                val freeOk = free <= 0L || free == Long.MAX_VALUE // unknown: don't act on it
+                if (!logged) { logged = true; Diag.log(this@BackgroundCaptureService, "limits: battery=$battery% charging=$charging free=${free / 1_000_000}MB (stop at ${d.stopBatteryPercent}% / ${d.stopFreeMb}MB / ${d.stopAfterMinutes}min)") }
                 val reason = when {
                     d.stopAfterMinutes > 0 && mins >= d.stopAfterMinutes -> getString(R.string.bg_why_time, d.stopAfterMinutes)
-                    d.stopBatteryPercent > 0 && battery in 1..d.stopBatteryPercent && !bm.isCharging -> getString(R.string.bg_why_battery, battery)
-                    d.stopFreeGb > 0 && free < d.stopFreeGb * 1_000_000_000L -> getString(R.string.bg_why_storage, free / 1_000_000L)
+                    d.stopBatteryPercent > 0 && battery in 1..d.stopBatteryPercent && !charging -> getString(R.string.bg_why_battery, battery)
+                    d.stopFreeMb > 0 && !freeOk && free < d.stopFreeMb * 1_000_000L -> getString(R.string.bg_why_storage, free / 1_000_000L)
                     else -> null
                 }
-                if (reason != null) { finish(reason); break }
+                if (reason != null) { Diag.log(this@BackgroundCaptureService, "limits: stop — $reason"); finish(reason); break }
             }
         }
     }

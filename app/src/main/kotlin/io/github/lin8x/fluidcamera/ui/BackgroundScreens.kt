@@ -161,8 +161,8 @@ fun BackgroundSettingsScreen(initial: BgKind, onBack: () -> Unit, onCaptures: ()
 
         Section(stringResource(R.string.bg_sec_stopping))
         ChoiceRow(null, stringResource(R.string.bg_stop_after), listOf(0, 15, 60, 180, 480).map { it to if (it == 0) stringResource(R.string.no_limit) else minutes(it) }, d.stopAfterMinutes) { save(d.copy(stopAfterMinutes = it)) }
-        ChoiceRow(null, stringResource(R.string.bg_stop_battery), listOf(0, 10, 15, 25).map { it to if (it == 0) stringResource(R.string.never) else stringResource(R.string.at_percent, it) }, d.stopBatteryPercent) { save(d.copy(stopBatteryPercent = it)) }
-        ChoiceRow(null, stringResource(R.string.bg_stop_storage), listOf(0, 1, 5).map { it to if (it == 0) stringResource(R.string.never) else stringResource(R.string.when_gb_left, it) }, d.stopFreeGb) { save(d.copy(stopFreeGb = it)) }
+        ChoiceRow(null, stringResource(R.string.bg_stop_battery), listOf(0, 5, 10, 15, 25).map { it to if (it == 0) stringResource(R.string.never) else stringResource(R.string.at_percent, it) }, d.stopBatteryPercent) { save(d.copy(stopBatteryPercent = it)) }
+        ChoiceRow(null, stringResource(R.string.bg_stop_storage), listOf(0, 250, 1000, 5000).map { it to if (it == 0) stringResource(R.string.never) else stringResource(R.string.when_mb_left, it) }, d.stopFreeMb) { save(d.copy(stopFreeMb = it)) }
 
         Note(Icons.Filled.Info, stringResource(R.string.bg_note))
     }

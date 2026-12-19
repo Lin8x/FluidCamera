@@ -520,4 +520,5 @@
     <string name="bg_why_battery">Battery is at %1$d%%. Change this in Background settings.</string>
     <string name="bg_why_storage">Less than the free-space limit is left (%1$d MB). Free some space, or change it in Background settings.</string>
     <string name="widget_locked_running">Stop the capture first to change this</string>
+    <string name="when_mb_left">When %1$d MB are left</string>
 </resources>

@@ -54,7 +54,8 @@ class FluidCameraApp : Application() {
             StrictMode.setVmPolicy(StrictMode.VmPolicy.Builder().detectLeakedClosableObjects().detectActivityLeaks().penaltyLog().build())
         }
         // Warm the settings file off the main thread, so the first screen doesn't wait for disk.
-        Thread { Prefs.get(this).sp.all; Updates.schedule(this) }.apply { priority = Thread.MIN_PRIORITY }.start()
+        // Also re-sends the widget its buttons, in case Android never asked for an update after an app update.
+        Thread { Prefs.get(this).sp.all; Updates.schedule(this); Surfaces.refresh(this) }.apply { priority = Thread.MIN_PRIORITY }.start()
     }
 }
 

@@ -164,12 +164,19 @@ object Media {
         } else context.contentResolver.loadThumbnail(uri, Size(px, px), null)
     }.getOrNull()
 
+    /**
+     * Free space where captures go, counting what Android can free up on its own (cached files), like the system's
+     * storage settings do. Returns Long.MAX_VALUE if it can't tell, so an unknown never stops a recording.
+     */
     fun freeBytes(context: Context, saveTo: SaveTo): Long = runCatching {
-        when (saveTo) {
-            SaveTo.PRIVATE -> context.filesDir.usableSpace
-            SaveTo.SD_CARD -> context.getExternalFilesDirs(null).getOrNull(1)?.usableSpace ?: Environment.getExternalStorageDirectory().usableSpace
-            else -> Environment.getExternalStorageDirectory().usableSpace
+        val sm = context.getSystemService(android.os.storage.StorageManager::class.java)
+        val dir = when (saveTo) {
+            SaveTo.SD_CARD -> context.getExternalFilesDirs(null).getOrNull(1) ?: context.filesDir
+            else -> context.filesDir // the phone's main storage, where the gallery also lives
         }
+        val raw = dir.usableSpace
+        val allocatable = runCatching { sm.getAllocatableBytes(sm.getUuidForPath(dir)) }.getOrDefault(0L)
+        maxOf(raw, allocatable).takeIf { it > 0 } ?: Long.MAX_VALUE
     }.getOrDefault(Long.MAX_VALUE)
 
     val GPS_TAGS = listOf(

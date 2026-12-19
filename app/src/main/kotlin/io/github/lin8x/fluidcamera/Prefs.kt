@@ -54,8 +54,10 @@ data class BgDefaults(
     /** Seconds between photos; 0 = one photo per volume-up press (and the notification button). */
     val intervalSeconds: Int = 10,
     val stopAfterMinutes: Int = 0,
-    val stopBatteryPercent: Int = 15,
-    val stopFreeGb: Int = 1,
+    /** Stop when the battery is this low and not charging (0 = never). 5 % by default: record as long as possible. */
+    val stopBatteryPercent: Int = 5,
+    /** Stop when only this many MB are left where it saves (0 = never). 250 MB keeps the phone usable. */
+    val stopFreeMb: Int = 250,
     val feedback: Feedback = Feedback.VIBRATE,
     val overlay: Overlay = Overlay.TINY,
 ) {
@@ -286,8 +288,9 @@ class Prefs(context: Context) {
             splitMinutes = sp.getInt(p + "split", d.splitMinutes),
             intervalSeconds = sp.getInt(p + "interval", d.intervalSeconds),
             stopAfterMinutes = sp.getInt(p + "stopAfter", d.stopAfterMinutes),
-            stopBatteryPercent = sp.getInt(p + "stopBattery", d.stopBatteryPercent),
-            stopFreeGb = sp.getInt(p + "stopFree", d.stopFreeGb),
+            // New keys (0.4.6): the old 15 % and 1 GB limits stopped recordings on fuller phones after the first check.
+            stopBatteryPercent = sp.getInt(p + "stopBatteryPct", d.stopBatteryPercent),
+            stopFreeMb = sp.getInt(p + "stopFreeMb", d.stopFreeMb),
             feedback = enumOf(p + "feedback", d.feedback),
             // One size now (tiny): an old "Small" setting counts as on.
             overlay = enumOf(p + "overlay", d.overlay).let { if (it == Overlay.SMALL) Overlay.TINY else it },
@@ -310,8 +313,8 @@ class Prefs(context: Context) {
             putInt(p + "split", b.splitMinutes)
             putInt(p + "interval", b.intervalSeconds)
             putInt(p + "stopAfter", b.stopAfterMinutes)
-            putInt(p + "stopBattery", b.stopBatteryPercent)
-            putInt(p + "stopFree", b.stopFreeGb)
+            putInt(p + "stopBatteryPct", b.stopBatteryPercent)
+            putInt(p + "stopFreeMb", b.stopFreeMb)
             putString(p + "feedback", b.feedback.name)
             putString(p + "overlay", b.overlay.name)
         }
