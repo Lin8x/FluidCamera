@@ -122,6 +122,8 @@ class BackgroundCaptureService : LifecycleService() {
         } catch (e: Exception) {
             // Android refuses to start the camera from the background without a visible window.
             Log.w(CameraRig.TAG, "Background capture couldn't start", e)
+            android.widget.Toast.makeText(this, R.string.bg_start_failed, android.widget.Toast.LENGTH_LONG).show()
+            BgState.mutable.value = null; Surfaces.refresh(this)
             stopSelf(); return
         }
         val now = SystemClock.elapsedRealtime()
@@ -135,6 +137,8 @@ class BackgroundCaptureService : LifecycleService() {
                 volumeKeys()
             } catch (e: Exception) {
                 Log.w(CameraRig.TAG, "Background capture failed", e)
+                // Say so, instead of a recording that silently ends after a second.
+                android.widget.Toast.makeText(this@BackgroundCaptureService, R.string.bg_start_failed, android.widget.Toast.LENGTH_LONG).show()
                 finish()
             }
         }

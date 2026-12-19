@@ -122,7 +122,8 @@ class Prefs(context: Context) {
         get() = enumOf("volumeKeys", VolumeAction.SHUTTER)
         set(v) = sp.edit { putString("volumeKeys", v.name) }
     var volumeLong: LongPressAction
-        get() = enumOf("volumeLong", LongPressAction.BG_VIDEO)
+        // Off unless turned on in Settings: holding volume down shouldn't start a recording by surprise.
+        get() = enumOf("volumeLong", LongPressAction.NOTHING)
         set(v) = sp.edit { putString("volumeLong", v.name) }
     var swipeModes: Boolean
         get() = sp.getBoolean("swipeModes", true)

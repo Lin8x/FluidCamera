@@ -74,18 +74,40 @@ object Surfaces {
  * in a foreground service only while one of its screens is visible, so the widget and tiles go through here.
  */
 class StartActivity : Activity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    private var acted = false
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /**
+     * The start happens once this see-through screen is really showing (onResume), and the screen stays until the
+     * capture is running (or 2.5 s pass). Before, it closed itself in onCreate, before Android counted it as
+     * visible, so Android refused the camera and the capture stopped about a second after it started.
+     */
+    override fun onResume() {
+        super.onResume()
+        if (acted) return
+        acted = true
         val kind = runCatching { BgKind.valueOf(intent.getStringExtra(BackgroundCaptureService.EXTRA_KIND) ?: "") }.getOrDefault(BgKind.VIDEO)
         when {
-            BgState.status.value?.kind == kind -> BackgroundCaptureService.send(this, BackgroundCaptureService.ACTION_STOP)
-            BgState.running -> {}
-            Surfaces.needsPermission(this, kind) -> startActivity(Intent(this, MainActivity::class.java)
-                .putExtra(MainActivity.EXTRA_ASK_BG, kind.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            else -> BackgroundCaptureService.start(this, kind)
+            BgState.status.value?.kind == kind -> { BackgroundCaptureService.send(this, BackgroundCaptureService.ACTION_STOP); close() }
+            BgState.running -> close()
+            Surfaces.needsPermission(this, kind) -> { startActivity(Intent(this, MainActivity::class.java)
+                .putExtra(MainActivity.EXTRA_ASK_BG, kind.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); close() }
+            else -> {
+                BackgroundCaptureService.start(this, kind)
+                // Stay visible until the capture is running and has had a moment to open the camera (max 2.5 s).
+                val started = android.os.SystemClock.elapsedRealtime()
+                fun check() {
+                    val t = android.os.SystemClock.elapsedRealtime() - started
+                    if ((BgState.running && t >= 700) || t >= 2500) close() else handler.postDelayed(::check, 100)
+                }
+                handler.postDelayed(::check, 100)
+            }
         }
-        finish()
-        @Suppress("DEPRECATION") overridePendingTransition(0, 0)
+    }
+
+    private fun close() {
+        handler.removeCallbacksAndMessages(null)
+        if (!isFinishing) { finish(); @Suppress("DEPRECATION") overridePendingTransition(0, 0) }
     }
 }
 

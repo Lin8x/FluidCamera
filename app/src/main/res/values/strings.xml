@@ -512,4 +512,5 @@
         <item quantity="one">%d file saved.</item>
         <item quantity="other">%d files saved.</item>
     </plurals>
+    <string name="bg_start_failed">Background capture couldn\'t start the camera. Open FluidCamera and try again from there.</string>
 </resources>
