@@ -1,0 +1,3 @@
+- Fixed: the widget and quick tiles start background capture properly (it used to stop after about a second)
+- Holding volume down no longer starts Background video unless you turn it on in Settings
+- Background video records with no time limit until you stop it (the default)
