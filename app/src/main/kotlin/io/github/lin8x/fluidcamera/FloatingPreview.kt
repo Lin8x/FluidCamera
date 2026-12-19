@@ -92,6 +92,15 @@ class FloatingPreview(private val context: Context, size: Overlay, video: Boolea
         runCatching { wm.updateViewLayout(root, params) }
     }
 
+    /** Shows or hides the preview while capture runs (the widget's Preview button), without touching the camera. */
+    fun setVisible(visible: Boolean) {
+        if (!shown) return
+        if (!visible) { hideKeepingSurface(); return }
+        params.width = w; params.height = h; params.alpha = 1f
+        params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        runCatching { wm.updateViewLayout(root, params) }
+    }
+
     fun hide() {
         if (!shown) return
         runCatching { wm.removeView(root) }

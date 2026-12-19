@@ -91,7 +91,7 @@
     <string name="bg_feedback">Start and stop feedback</string>
     <string name="bg_stop_after">Stop after</string>
     <string name="bg_stop_battery">Stop when battery is low</string>
-    <string name="bg_stop_storage">Stop when storage is low</string>
+    <string name="bg_stop_storage">Warn when storage is low</string>
     <string name="bg_note">Android always shows a notification and the green camera dot while the camera is in use, and FluidCamera won\'t hide them. Volume up takes a photo while background capture runs, also with the screen off on most phones. Check local laws before recording other people.</string>
     <string name="bg_captures_note">Saved in FluidCamera\'s private storage, so your gallery and other apps can\'t see them. Move any of them to your phone gallery. Change where new ones go in Background settings → Save to.</string>
     <string name="bg_captures_empty">Nothing here yet.\nBackground videos and photos land here.</string>
@@ -521,4 +521,7 @@
     <string name="bg_why_storage">Less than the free-space limit is left (%1$d MB). Free some space, or change it in Background settings.</string>
     <string name="widget_locked_running">Stop the capture first to change this</string>
     <string name="when_mb_left">When %1$d MB are left</string>
+    <string name="bg_why_storage_floor">The phone is almost full (%1$d MB left), so recording stopped to keep it working. Free some space to record longer.</string>
+    <string name="bg_storage_warning_title">Storage is getting low</string>
+    <string name="bg_storage_warning">%1$d MB left. Recording carries on until about 100 MB are left.</string>
 </resources>

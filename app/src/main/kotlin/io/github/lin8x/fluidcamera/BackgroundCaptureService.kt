@@ -77,6 +77,7 @@ class BackgroundCaptureService : LifecycleService() {
     private var savedBytes = 0L
     private val segments = ArrayDeque<Saved>()
     private var failures = 0
+    private var warnedStorage = false
 
     override fun onCreate() {
         super.onCreate()
@@ -178,6 +179,10 @@ class BackgroundCaptureService : LifecycleService() {
                 val n = prefs.bg(d.kind)
                 when (key.substringAfterLast('.')) {
                     "zoom" -> r.setZoom(n.zoom)
+                    "overlay" -> {
+                        if (overlay != null) overlay?.setVisible(n.overlay != Overlay.OFF)
+                        else if (n.overlay != Overlay.OFF) Diag.log(this@BackgroundCaptureService, "preview: turned on mid-capture; shows from the next capture")
+                    }
                     "light", "torchLevel" -> when (n.light) {
                         Light.TORCH -> { r.setFlash(ImageCapture.FLASH_MODE_OFF); r.setTorch(true, n.torchLevel) }
                         Light.FLASH -> { r.setTorch(false); r.setFlash(ImageCapture.FLASH_MODE_ON) }
@@ -287,8 +292,20 @@ class BackgroundCaptureService : LifecycleService() {
                 val reason = when {
                     d.stopAfterMinutes > 0 && mins >= d.stopAfterMinutes -> getString(R.string.bg_why_time, d.stopAfterMinutes)
                     d.stopBatteryPercent > 0 && battery in 1..d.stopBatteryPercent && !charging -> getString(R.string.bg_why_battery, battery)
-                    d.stopFreeMb > 0 && !freeOk && free < d.stopFreeMb * 1_000_000L -> getString(R.string.bg_why_storage, free / 1_000_000L)
+                    // Storage: a warning at your limit, and a real stop only near empty (100 MB), so a nearly full phone
+                    // still records for as long as it can.
+                    !freeOk && free < HARD_FLOOR -> getString(R.string.bg_why_storage_floor, free / 1_000_000L)
                     else -> null
+                }
+                if (reason == null && d.stopFreeMb > 0 && !freeOk && free < d.stopFreeMb * 1_000_000L && !warnedStorage) {
+                    warnedStorage = true
+                    Diag.log(this@BackgroundCaptureService, "limits: storage warning at ${free / 1_000_000}MB")
+                    runCatching {
+                        val txt = getString(R.string.bg_storage_warning, free / 1_000_000L)
+                        getSystemService(NotificationManager::class.java).notify(NOTE_ID + 2, androidx.core.app.NotificationCompat.Builder(this@BackgroundCaptureService, CHANNEL)
+                            .setSmallIcon(R.drawable.ic_stat_capture).setContentTitle(getString(R.string.bg_storage_warning_title)).setContentText(txt)
+                            .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(txt)).setAutoCancel(true).build())
+                    }
                 }
                 if (reason != null) { Diag.log(this@BackgroundCaptureService, "limits: stop — $reason"); finish(reason); break }
             }
@@ -399,6 +416,8 @@ class BackgroundCaptureService : LifecycleService() {
         const val ACTION_SNAP = "io.github.lin8x.fluidcamera.bg.SNAP"
         const val EXTRA_KIND = "kind"
         const val CHANNEL = "background"
+        /** Recording always stops with this little space left, whatever the settings, so the phone keeps working. */
+        const val HARD_FLOOR = 100_000_000L
         const val NOTE_ID = 7
 
         fun channel(context: Context) {

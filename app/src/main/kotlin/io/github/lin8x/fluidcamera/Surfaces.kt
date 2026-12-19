@@ -130,7 +130,8 @@ class CaptureWidget : AppWidgetProvider() {
             val kind = runCatching { BgKind.valueOf(intent.getStringExtra("kind") ?: "") }.getOrNull() ?: return
             val field = intent.getStringExtra("field") ?: return
             Diag.log(context, "widget: $kind $field tapped (running: ${BgState.running})")
-            if (BgState.running) { android.widget.Toast.makeText(context, R.string.widget_locked_running, android.widget.Toast.LENGTH_SHORT).show(); return }
+            // Preview and light change a running capture live; camera, quality and mic need the next one.
+            if (BgState.running && field !in setOf("overlay", "light")) { android.widget.Toast.makeText(context, R.string.widget_locked_running, android.widget.Toast.LENGTH_SHORT).show(); return }
             val p = Prefs.get(context)
             val d = p.bg(kind)
             val n = when (field) {
@@ -147,7 +148,13 @@ class CaptureWidget : AppWidgetProvider() {
                 else -> d
             }
             p.setBg(n)
+            Diag.log(context, "widget: $kind $field is now ${when (field) { "overlay" -> n.overlay; "light" -> n.light; "mic" -> n.mic; "quality" -> n.quality; else -> n.camera }}")
             updateAll(context)
+            // The preview needs "Display over other apps"; ask through a visible screen if it's missing.
+            if (field == "overlay" && n.overlay != Overlay.OFF && !android.provider.Settings.canDrawOverlays(context)) runCatching {
+                context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:${context.packageName}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
             // Say what changed, so a tap never seems to do nothing.
             val said = when (field) {
                 "camera" -> Surfaces.cameraLabel(context, n); "quality" -> Surfaces.qualityLabel(context, n.quality); "mic" -> Surfaces.micLabel(context, n.mic)
@@ -209,7 +216,7 @@ class CaptureWidget : AppWidgetProvider() {
                 for (i in 0..2) {
                     v.setViewVisibility(q[i], if (showSnap) View.GONE else View.VISIBLE)
                     v.setTextViewText(q[i], labels[i])
-                    v.setBoolean(q[i], "setEnabled", st == null)
+                    v.setBoolean(q[i], "setEnabled", st == null || fields[i] == "overlay" || fields[i] == "light")
                     v.setOnClickPendingIntent(q[i], cycle(context, kind, fields[i]))
                 }
                 v.setViewVisibility(snap, if (showSnap) View.VISIBLE else View.GONE)
