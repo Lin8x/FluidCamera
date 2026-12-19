@@ -87,6 +87,7 @@ class StartActivity : Activity() {
         if (acted) return
         acted = true
         val kind = runCatching { BgKind.valueOf(intent.getStringExtra(BackgroundCaptureService.EXTRA_KIND) ?: "") }.getOrDefault(BgKind.VIDEO)
+        Diag.log(this, "start screen: $kind tapped (running: ${BgState.status.value?.kind}, needs permission: ${Surfaces.needsPermission(this, kind)})")
         when {
             BgState.status.value?.kind == kind -> { BackgroundCaptureService.send(this, BackgroundCaptureService.ACTION_STOP); close() }
             BgState.running -> close()
@@ -114,6 +115,7 @@ class StartActivity : Activity() {
 /** Home screen widget: a Video row and a Photo row, each with start/stop and three quick controls. */
 class CaptureWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        Diag.log(context, "widget: update for ${ids.size} widget(s)")
         val views = build(context)
         ids.forEach { manager.updateAppWidget(it, views) }
     }
@@ -122,7 +124,8 @@ class CaptureWidget : AppWidgetProvider() {
         if (intent.action == ACTION_CYCLE) {
             val kind = runCatching { BgKind.valueOf(intent.getStringExtra("kind") ?: "") }.getOrNull() ?: return
             val field = intent.getStringExtra("field") ?: return
-            if (BgState.running) return
+            Diag.log(context, "widget: $kind $field tapped (running: ${BgState.running})")
+            if (BgState.running) { android.widget.Toast.makeText(context, R.string.widget_locked_running, android.widget.Toast.LENGTH_SHORT).show(); return }
             val p = Prefs.get(context)
             val d = p.bg(kind)
             val n = when (field) {
@@ -140,6 +143,12 @@ class CaptureWidget : AppWidgetProvider() {
             }
             p.setBg(n)
             updateAll(context)
+            // Say what changed, so a tap never seems to do nothing.
+            val said = when (field) {
+                "camera" -> Surfaces.cameraLabel(context, n); "quality" -> Surfaces.qualityLabel(context, n.quality); "mic" -> Surfaces.micLabel(context, n.mic)
+                "overlay" -> Surfaces.overlayLabel(context, n.overlay); "light" -> Surfaces.lightLabel(context, n.light); else -> ""
+            }
+            if (said.isNotEmpty()) android.widget.Toast.makeText(context, said, android.widget.Toast.LENGTH_SHORT).show()
             return
         }
         super.onReceive(context, intent)
@@ -219,6 +228,7 @@ abstract class BgTile(private val kind: BgKind) : TileService() {
     }
 
     override fun onClick() {
+        Diag.log(this, "tile: ${kind} tapped (running: ${BgState.status.value?.kind})")
         val st = BgState.status.value
         if (st?.kind == kind) { BackgroundCaptureService.send(this, BackgroundCaptureService.ACTION_STOP); return }
         if (st != null) return

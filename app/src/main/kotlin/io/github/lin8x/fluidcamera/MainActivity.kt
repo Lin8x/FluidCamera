@@ -123,7 +123,11 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.Main) { camera.probe() }
         handle(intent)
         if (!camera.hasCameraPermission && intent?.hasExtra(EXTRA_ASK_BG) != true) askCamera.launch(Manifest.permission.CAMERA)
-        lifecycleScope.launch { BgState.status.collect { if (it == null) camera.rebind() } }
+        lifecycleScope.launch {
+            var was = false
+            // When a background capture ends (or fails to start), the camera screen takes the camera back at once.
+            BgState.status.collect { val now = it != null; if (was && !now) camera.bgEnded(); else if (!now) camera.rebind(); was = now }
+        }
 
         setContent {
             val screen = stack.last()

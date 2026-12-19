@@ -513,4 +513,11 @@
         <item quantity="other">%d files saved.</item>
     </plurals>
     <string name="bg_start_failed">Background capture couldn\'t start the camera. Open FluidCamera and try again from there.</string>
+    <string name="bg_stopped_title">Background capture stopped</string>
+    <string name="bg_why_camera">The camera couldn\'t start: %1$s</string>
+    <string name="bg_why_video">The camera stopped sending video. Open FluidCamera and start it again from there.</string>
+    <string name="bg_why_time">Reached the time limit (%1$d min). Change it in Background settings › Stop after.</string>
+    <string name="bg_why_battery">Battery is at %1$d%%. Change this in Background settings.</string>
+    <string name="bg_why_storage">Less than the free-space limit is left (%1$d MB). Free some space, or change it in Background settings.</string>
+    <string name="widget_locked_running">Stop the capture first to change this</string>
 </resources>

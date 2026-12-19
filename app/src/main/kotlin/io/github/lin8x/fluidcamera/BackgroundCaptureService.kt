@@ -91,11 +91,12 @@ class BackgroundCaptureService : LifecycleService() {
         when (intent?.action) {
             ACTION_START -> {
                 val kind = runCatching { BgKind.valueOf(intent.getStringExtra(EXTRA_KIND) ?: "") }.getOrNull() ?: BgKind.VIDEO
+                Diag.log(this, "service: start $kind (already running: ${BgState.running})")
                 if (BgState.running) return START_NOT_STICKY
                 begin(kind)
             }
-            ACTION_STOP -> finish()
-            ACTION_SNAP -> snap()
+            ACTION_STOP -> { Diag.log(this, "service: stop pressed"); finish(null) }
+            ACTION_SNAP -> { Diag.log(this, "service: take photo"); snap() }
             else -> if (!BgState.running) stopSelf()
         }
         return START_NOT_STICKY
@@ -119,9 +120,10 @@ class BackgroundCaptureService : LifecycleService() {
         if (needMic) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         try {
             startForegroundCompat(kind, types)
+            Diag.log(this, "service: foreground ok (camera=$needCam mic=$needMic, saveTo=${d.saveTo}, quality=${d.quality}, split=${d.splitMinutes}m, stopAfter=${d.stopAfterMinutes}m, battery<${d.stopBatteryPercent}%, free<${d.stopFreeGb}GB)")
         } catch (e: Exception) {
             // Android refuses to start the camera from the background without a visible window.
-            Log.w(CameraRig.TAG, "Background capture couldn't start", e)
+            Diag.log(this, "service: Android refused to start the foreground service", e)
             android.widget.Toast.makeText(this, R.string.bg_start_failed, android.widget.Toast.LENGTH_LONG).show()
             BgState.mutable.value = null; Surfaces.refresh(this)
             stopSelf(); return
@@ -136,10 +138,8 @@ class BackgroundCaptureService : LifecycleService() {
                 watchLimits(d)
                 volumeKeys()
             } catch (e: Exception) {
-                Log.w(CameraRig.TAG, "Background capture failed", e)
-                // Say so, instead of a recording that silently ends after a second.
-                android.widget.Toast.makeText(this@BackgroundCaptureService, R.string.bg_start_failed, android.widget.Toast.LENGTH_LONG).show()
-                finish()
+                Diag.log(this@BackgroundCaptureService, "service: camera/recording failed to start", e)
+                finish(getString(R.string.bg_why_camera, e.message ?: e.javaClass.simpleName))
             }
         }
     }
@@ -193,7 +193,7 @@ class BackgroundCaptureService : LifecycleService() {
                 while (isActive) { delay(d.intervalSeconds * 1000L); snap() }
             }
         }
-        Log.i(CameraRig.TAG, "Background ${d.kind} running, zoom ${info.minZoom}..${info.maxZoom}")
+        Diag.log(this, "service: ${d.kind} running (dual=${info.dual}, photos=${r.canTakePhoto})")
     }
 
     /** Records one file; with split files or loop recording, starts the next when this one ends. */
@@ -202,6 +202,8 @@ class BackgroundCaptureService : LifecycleService() {
         segmentStart = SystemClock.elapsedRealtime(); segmentBytes = 0
         val ok = r.startVideo(d.saveTo, prefs.bgFolderUri, audio = d.mic && granted(Manifest.permission.RECORD_AUDIO),
             onEvent = { e ->
+                if (e is VideoRecordEvent.Start) Diag.log(this, "video: recording started")
+                if (e is VideoRecordEvent.Finalize) Diag.log(this, "video: file finished, error=${e.error} bytes=${e.recordingStats.numBytesRecorded}", e.cause)
                 if (e is VideoRecordEvent.Status) {
                     segmentBytes = e.recordingStats.numBytesRecorded
                     BgState.mutable.value = BgState.mutable.value?.copy(bytes = savedBytes + segmentBytes)
@@ -212,11 +214,11 @@ class BackgroundCaptureService : LifecycleService() {
                 if (saved != null) { failures = 0; segments.addLast(saved); trimLoop(d); bump(files = 1) } else failures++
                 when {
                     stopping -> shutDown()
-                    failures >= 2 -> { Log.w(CameraRig.TAG, "Background video keeps failing; stopping"); finish() }
+                    failures >= 2 -> finish(getString(R.string.bg_why_video))
                     BgState.running -> startSegment(d)
                 }
             })
-        if (!ok) { finish(); return }
+        if (!ok) { Diag.log(this, "video: couldn't start a recording (no camera video output, or no place to save)"); finish(getString(R.string.bg_why_video)); return }
         val split = when { d.splitMinutes > 0 -> d.splitMinutes; d.loopMinutes > 0 -> 5; else -> 0 }
         if (split > 0) jobs += lifecycleScope.launch {
             delay(split * 60_000L)
@@ -275,12 +277,12 @@ class BackgroundCaptureService : LifecycleService() {
                 val battery = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
                 val free = Media.freeBytes(this@BackgroundCaptureService, d.saveTo)
                 val reason = when {
-                    d.stopAfterMinutes > 0 && mins >= d.stopAfterMinutes -> "time"
-                    d.stopBatteryPercent > 0 && battery in 1..d.stopBatteryPercent && !bm.isCharging -> "battery"
-                    d.stopFreeGb > 0 && free < d.stopFreeGb * 1_000_000_000L -> "storage"
+                    d.stopAfterMinutes > 0 && mins >= d.stopAfterMinutes -> getString(R.string.bg_why_time, d.stopAfterMinutes)
+                    d.stopBatteryPercent > 0 && battery in 1..d.stopBatteryPercent && !bm.isCharging -> getString(R.string.bg_why_battery, battery)
+                    d.stopFreeGb > 0 && free < d.stopFreeGb * 1_000_000_000L -> getString(R.string.bg_why_storage, free / 1_000_000L)
                     else -> null
                 }
-                if (reason != null) { Log.i(CameraRig.TAG, "Background capture stopping: $reason"); finish(); break }
+                if (reason != null) { finish(reason); break }
             }
         }
     }
@@ -298,9 +300,17 @@ class BackgroundCaptureService : LifecycleService() {
         }
     }
 
-    private fun finish() {
+    /** Stops; [why] (shown as a notification and logged) is null when you stopped it yourself. */
+    private fun finish(why: String?) {
         if (stopping) return
         stopping = true
+        Diag.log(this, "service: stopping (${why ?: "by you"})")
+        if (why != null) runCatching {
+            val n = androidx.core.app.NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat_capture)
+                .setContentTitle(getString(R.string.bg_stopped_title)).setContentText(why)
+                .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(why)).setAutoCancel(true).build()
+            getSystemService(NotificationManager::class.java).notify(NOTE_ID + 1, n)
+        }
         jobs.forEach { it.cancel() }; jobs.clear()
         session?.release(); session = null
         audio?.let { a ->
@@ -325,6 +335,7 @@ class BackgroundCaptureService : LifecycleService() {
     }
 
     override fun onDestroy() {
+        Diag.log(this, "service: destroyed (was stopping: $stopping)")
         if (!stopping) { stopping = true; jobs.forEach { it.cancel() }; session?.release(); audio?.runCatching { stop(); release() }; rig?.close(); overlay?.hide() }
         if (BgState.running) { BgState.mutable.value = null; Surfaces.refresh(this) }
         super.onDestroy()

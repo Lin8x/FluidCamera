@@ -293,6 +293,9 @@ fun diagnostics(ctx: Context, cert: String): String {
         appendLine("FluidCamera ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})${if (BuildConfig.FDROID) " F-Droid" else ""}")
         appendLine("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ABIs ${Build.SUPPORTED_ABIS.joinToString()}")
         appendLine("Installed from: ${Updates.source(ctx)}; signing key official: ${SigningKey.isOfficial(cert)}")
+        appendLine()
+        appendLine("Background capture log (newest last):")
+        append(io.github.lin8x.fluidcamera.Diag.read(ctx).takeLast(20_000))
         appendLine("Camera: rear min zoom ${p.rearMinZoom}, front ${p.hasFront}, dual ${p.dualSupported}")
         appendLine("Low RAM device: ${(ctx.getSystemService(android.app.ActivityManager::class.java)).isLowRamDevice}")
     }

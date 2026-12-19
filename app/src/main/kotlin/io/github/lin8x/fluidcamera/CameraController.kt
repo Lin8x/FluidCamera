@@ -99,6 +99,9 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     var onDocShot: (() -> Unit)? = null
     /** Back to the document's pages (from the camera's "N pages · Done"). */
     var onDocPages: (() -> Unit)? = null
+    /** A background capture was just asked to start; until then (max 4 s) the screen leaves the camera alone. */
+    private var bgStartingUntil = 0L
+    fun bgEnded() { bgStartingUntil = 0L; rebind() }
     var timelapseMs by mutableStateOf(prefs.timelapseMs)
     var hasFront by mutableStateOf(true)
     var dualSupported by mutableStateOf(prefs.dualSupported)
@@ -230,7 +233,8 @@ class CameraController(private val context: Context, private val owner: Lifecycl
         bindJob = owner.lifecycleScope.launch {
             val pv = previewView ?: return@launch
             if (!hasCameraPermission) return@launch
-            if (BgState.running) { rig.unbind(); bound = false; return@launch }
+            // While background capture runs, or is starting up, it owns the camera: the screen doesn't take it back.
+            if (BgState.running || SystemClock.elapsedRealtime() < bgStartingUntil) { rig.unbind(); bound = false; return@launch }
             val ext = when (mode) {
                 Mode.NIGHT -> ExtensionMode.NIGHT
                 Mode.PORTRAIT -> ExtensionMode.BOKEH
@@ -520,6 +524,7 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     }
 
     fun startBackground(kind: BgKind, onNeedMic: () -> Unit, onNeedNotifications: () -> Unit) {
+        Diag.log(context, "app: start $kind from the camera screen")
         val d = prefs.bg(kind)
         if (d.usesCamera && !granted(Manifest.permission.CAMERA)) return
         if (kind == BgKind.VIDEO && (d.mic || !d.usesCamera) && !granted(Manifest.permission.RECORD_AUDIO)) { onNeedMic(); return }
@@ -535,7 +540,10 @@ class CameraController(private val context: Context, private val owner: Lifecycl
             return
         }
         rig.unbind(); bound = false
+        bgStartingUntil = SystemClock.elapsedRealtime() + 4000
         BackgroundCaptureService.start(context, kind)
+        // If it never got going, take the camera back once the wait is over.
+        owner.lifecycleScope.launch { delay(4100); if (!BgState.running) { bgStartingUntil = 0L; rebind() } }
     }
 
     /** Volume keys on the camera screen. Returns true if handled. */
