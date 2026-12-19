@@ -1,0 +1,4 @@
+- Fixed: background recordings stopping after about 14 seconds (the low-battery and low-storage limits were too strict and checked too early); it now stops only at 5 % battery or when the phone is nearly full
+- The widget gets its buttons again every time the app opens
+- Nearly full phone: you get a warning at the storage limit, and recording only stops when about 100 MB are left
+- Widget: Preview and Light work while a capture runs
