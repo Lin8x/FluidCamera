@@ -1,0 +1,2 @@
+- Fixed: photos taken with the phone sideways were cropped to a tall strip
+- Settings > Sounds: shutter sound on by default, four sounds to choose from, through media or notification volume, and video start/stop sounds
