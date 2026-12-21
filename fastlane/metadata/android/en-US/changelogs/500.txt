@@ -1,0 +1,3 @@
+- The app now fits any screen shape: phone upright, phone sideways, split screen, foldables and tablets
+- Sideways camera: actions on the left, the full-height picture in the middle, controls on the right
+- Settings stay a readable width on big screens; Document pages sit side by side with their tools when wide
