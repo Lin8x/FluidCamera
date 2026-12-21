@@ -28,6 +28,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.heightIn
@@ -172,7 +173,8 @@ fun CameraScreen(
     val view = LocalView.current
     val bg by BgState.status.collectAsState()
     // Icons turn with the phone, like the built-in camera, while the layout stays upright.
-    val turn = when (c.deviceRotation) { 1 -> 90f; 2 -> 180f; 3 -> -90f; else -> 0f }
+    val displayRot = view.display?.rotation ?: 0
+    val turn = when ((c.deviceRotation - displayRot + 4) % 4) { 1 -> 90f; 2 -> 180f; 3 -> -90f; else -> 0f }
     val iconRot by animateFloatAsState(turn, spring(stiffness = 300f), label = "iconRot")
     var moreTop by remember { mutableStateOf(false) }
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -184,6 +186,11 @@ fun CameraScreen(
     // photos and 9:16 video as large as fits), never cropped or stretched; the controls sit over the black bands.
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(WindowInsets.safeDrawing)) {
         val sw = maxWidth; val sh = maxHeight
+        // Wider than tall (sideways phone, tablet, wide window): actions on the left, picture in the middle, controls on the right.
+        if (Breakpoints.sideways(sw, sh)) {
+            SidewaysCamera(c, iconRot, sw, sh, bg != null, onSettings, onReview, onBgSettings, onBgCaptures, onAllowCamera, onNeedMic, onNeedNotifications, onDocImport, onDocPages)
+            return@BoxWithConstraints
+        }
         // Small phones, split screen and big text: fewer icons up top, tighter spacing below.
         val narrow = sw < 400.dp
         val short = sh < 600.dp
@@ -308,6 +315,14 @@ private fun MoreBar(c: CameraController, rot: Float, narrow: Boolean) {
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         if (narrow) QuickToggles(c, rot)
+        MoreItems(c, rot)
+    }
+}
+
+/** Timer, aspect ratio, photo size and RAW: in the expand row, or the side column when sideways. */
+@Composable
+private fun MoreItems(c: CameraController, rot: Float) {
+    run {
         if (!c.video && !c.background) {
             val (ti, tl) = when (c.timer) { 3 -> Icons.Filled.Timer3 to R.string.timer_3; 10 -> Icons.Filled.Timer10 to R.string.timer_10; else -> Icons.Filled.TimerOff to R.string.timer_off }
             TopIcon(ti, stringResource(tl), rot, on = c.timer > 0) { c.cycleTimer() }
@@ -780,5 +795,76 @@ fun RoundIcon(icon: ImageVector, label: String, modifier: Modifier = Modifier, e
     Box(Modifier.size(52.dp).clip(CircleShape).background(Color.White.copy(alpha = .1f)).clickable(enabled = enabled, onClick = onClick).semantics { role = Role.Button },
         contentAlignment = Alignment.Center) {
         Icon(icon, label, tint = Color.White.copy(alpha = if (enabled) 1f else .3f), modifier = modifier)
+    }
+}
+
+
+/**
+ * The camera when the window is wider than tall: a column of actions on the left, the picture in the middle at the
+ * photo's true shape using the full height, and zoom, modes, the Photo/Video switch and the shutter on the right.
+ */
+@Composable
+private fun SidewaysCamera(
+    c: CameraController, iconRot: Float, sw: androidx.compose.ui.unit.Dp, sh: androidx.compose.ui.unit.Dp, bgRunning: Boolean,
+    onSettings: () -> Unit, onReview: () -> Unit, onBgSettings: (BgKind) -> Unit, onBgCaptures: () -> Unit,
+    onAllowCamera: () -> Unit, onNeedMic: () -> Unit, onNeedNotifications: () -> Unit, onDocImport: () -> Unit, onDocPages: () -> Unit,
+) {
+    val view = LocalView.current
+    val railW = if (sw >= Breakpoints.EXPANDED) 300.dp else 248.dp
+    val leftW = 64.dp
+    val veryShort = sh < Breakpoints.VERY_SHORT
+    // The picture's shape, turned for a sideways window.
+    val portraitR = if (c.video) 9f / 16f else if (c.mode == Mode.DOCUMENT) 3f / 4f else c.ratio.w.toFloat() / c.ratio.h
+    val r = 1f / portraitR
+    val availW = sw - railW - leftW; val availH = sh
+    var fw = availW; var fh = availW / r
+    if (fh > availH) { fh = availH; fw = availH * r }
+    val spec = spring<androidx.compose.ui.unit.Dp>(stiffness = 500f)
+    val aw by animateDpAsState(fw, spec, label = "sfw")
+    val ah by animateDpAsState(fh, spec, label = "sfh")
+    Row(Modifier.fillMaxSize()) {
+        // Left: every top-bar action, scrolling if the window is short.
+        Column(Modifier.width(leftW).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
+            TopIcon(Icons.Filled.Settings, stringResource(R.string.settings), iconRot, onClick = onSettings)
+            if (!c.video && !c.background && c.info.hasFlash) {
+                val (icon, label) = when (c.flash) { 1 -> Icons.Filled.FlashAuto to R.string.flash_auto; 2 -> Icons.Filled.FlashOn to R.string.flash_on; else -> Icons.Filled.FlashOff to R.string.flash_off }
+                TopIcon(icon, stringResource(label), iconRot, on = c.flash != 0) { c.cycleFlash() }
+            }
+            QuickToggles(c, iconRot)
+            MoreItems(c, iconRot)
+        }
+        // Middle: the picture.
+        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(aw, ah).clipToBounds()) {
+                if (c.hasCameraPermission) Viewfinder(c, bgRunning = bgRunning, onBgSettings = { onBgSettings(c.bgKind) })
+            }
+            if (!c.hasCameraPermission) PermissionPanel(onAllowCamera)
+            else if (bgRunning) BackgroundRunningPanel(c, onBgCaptures)
+            else if (c.mode == Mode.QR) Box(Modifier.align(Alignment.BottomCenter)) { QrCard(c) }
+            else if (c.mode == Mode.NORMAL && !c.video && c.qrInPhoto && c.qr.result != null)
+                Box(Modifier.align(Alignment.BottomCenter)) { if (c.qrExpanded) QrCard(c) else QrPill(c) }
+        }
+        // Right: zoom, modes, Photo/Video and the shutter.
+        Column(Modifier.width(railW).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
+            if (c.background && !bgRunning && c.hasCameraPermission) BackgroundPills(c, { onBgSettings(c.bgKind) }, Modifier.fillMaxWidth().padding(vertical = 4.dp))
+            if (c.mode == Mode.PRO && c.bound && !bgRunning && c.hasCameraPermission) ProPanel(c)
+            if (c.mode == Mode.TIMELAPSE && c.video && !bgRunning && c.hasCameraPermission) TimelapsePanel(c)
+            if (c.mode == Mode.SLOWMO && c.video && c.bound && !bgRunning) SlowMoLabel(c)
+            if (!veryShort) Box(Modifier.fillMaxWidth().heightIn(min = 56.dp), contentAlignment = Alignment.Center) {
+                if (c.hasCameraPermission && !bgRunning && c.bound) ZoomBar(c, iconRot)
+            }
+            ModeStrip(c)
+            CategorySwitch(c)
+            Row(Modifier.fillMaxWidth().padding(vertical = if (veryShort) 4.dp else 10.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                Thumb(c, iconRot) { if (c.background) onBgCaptures() else if (c.mode == Mode.DOCUMENT && DocScan.pages.isNotEmpty()) onDocPages() else onReview() }
+                Shutter(c, bgRunning) { view.tick(strong = true); c.shutter(onNeedMic, onNeedNotifications) }
+                if (c.video && !c.background) SnapButton(c) { view.tick(); c.takePhoto() }
+                else if (c.mode == Mode.DOCUMENT) RoundIcon(Icons.Filled.PhotoLibrary, stringResource(R.string.doc_import), Modifier.rotate(iconRot), enabled = !c.docBusy) { view.tick(); onDocImport() }
+                else RoundIcon(Icons.Filled.Cameraswitch, stringResource(R.string.switch_camera), Modifier.rotate(iconRot), enabled = c.hasFront && !c.recording && !bgRunning && !c.background) {
+                    view.tick(); c.flip()
+                }
+            }
+        }
     }
 }

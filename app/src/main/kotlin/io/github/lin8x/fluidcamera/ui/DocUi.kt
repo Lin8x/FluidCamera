@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -384,50 +385,67 @@ fun DocPagesScreen(onClose: () -> Unit, onAddPage: () -> Unit, onCrop: (Int) -> 
                 }
                 Button(onClick = { saving = true }, modifier = Modifier.padding(end = 8.dp)) { Text(stringResource(R.string.save)) }
             }
-            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                PagePreview(page, 1400, Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)))
-                if (cur > 0) IconButton(onClick = { cur-- }, modifier = Modifier.align(Alignment.CenterStart)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.doc_prev)) }
-                if (cur < pages.lastIndex) IconButton(onClick = { cur++ }, modifier = Modifier.align(Alignment.CenterEnd)) { Icon(Icons.AutoMirrored.Filled.ArrowForward, stringResource(R.string.doc_next_page)) }
-            }
-            // Page strip, with moving a page left or right.
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                pages.forEachIndexed { i, p ->
-                    Box(Modifier.size(52.dp, 68.dp).clip(RoundedCornerShape(6.dp)).border(2.dp, if (i == cur) Accent else Color.Transparent, RoundedCornerShape(6.dp))
-                        .clickable { cur = i }) {
-                        PagePreview(p, 200, Modifier.fillMaxSize())
-                        Text("${i + 1}", fontSize = 11.sp, color = Color.White, modifier = Modifier.align(Alignment.BottomEnd).background(Color.Black.copy(alpha = .6f)).padding(horizontal = 4.dp))
+            // Wider than tall: the page on the left, strips, filters and tools in a column on the right.
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val side = Breakpoints.sideways(maxWidth, maxHeight)
+                val wide = maxWidth >= Breakpoints.EXPANDED
+                @Composable fun PageArea(m: Modifier) {
+                    Box(m.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        PagePreview(page, 1400, Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)))
+                        if (cur > 0) IconButton(onClick = { cur-- }, modifier = Modifier.align(Alignment.CenterStart)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.doc_prev)) }
+                        if (cur < pages.lastIndex) IconButton(onClick = { cur++ }, modifier = Modifier.align(Alignment.CenterEnd)) { Icon(Icons.AutoMirrored.Filled.ArrowForward, stringResource(R.string.doc_next_page)) }
                     }
                 }
-                // Add another page: back to the camera, same document.
-                Box(Modifier.size(52.dp, 68.dp).clip(RoundedCornerShape(6.dp)).border(2.dp, Accent.copy(alpha = .7f), RoundedCornerShape(6.dp))
-                    .clickable(onClick = onAddPage).semantics { role = Role.Button }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Add, stringResource(R.string.doc_add_page), tint = Accent, modifier = Modifier.size(28.dp))
-                }
-                if (pages.size > 1) {
-                    IconButton(onClick = { if (cur > 0) { val p = pages.removeAt(cur); pages.add(cur - 1, p); cur-- } }, enabled = cur > 0) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.doc_move_left))
+                @Composable fun Controls() {
+                    // Page strip, with moving a page left or right.
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        pages.forEachIndexed { i, p ->
+                            Box(Modifier.size(52.dp, 68.dp).clip(RoundedCornerShape(6.dp)).border(2.dp, if (i == cur) Accent else Color.Transparent, RoundedCornerShape(6.dp))
+                                .clickable { cur = i }) {
+                                PagePreview(p, 200, Modifier.fillMaxSize())
+                                Text("${i + 1}", fontSize = 11.sp, color = Color.White, modifier = Modifier.align(Alignment.BottomEnd).background(Color.Black.copy(alpha = .6f)).padding(horizontal = 4.dp))
+                            }
+                        }
+                        // Add another page: back to the camera, same document.
+                        Box(Modifier.size(52.dp, 68.dp).clip(RoundedCornerShape(6.dp)).border(2.dp, Accent.copy(alpha = .7f), RoundedCornerShape(6.dp))
+                            .clickable(onClick = onAddPage).semantics { role = Role.Button }, contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.Add, stringResource(R.string.doc_add_page), tint = Accent, modifier = Modifier.size(28.dp))
+                        }
+                        if (pages.size > 1) {
+                            IconButton(onClick = { if (cur > 0) { val p = pages.removeAt(cur); pages.add(cur - 1, p); cur-- } }, enabled = cur > 0) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.doc_move_left))
+                            }
+                            IconButton(onClick = { if (cur < pages.lastIndex) { val p = pages.removeAt(cur); pages.add(cur + 1, p); cur++ } }, enabled = cur < pages.lastIndex) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowForward, stringResource(R.string.doc_move_right))
+                            }
+                        }
                     }
-                    IconButton(onClick = { if (cur < pages.lastIndex) { val p = pages.removeAt(cur); pages.add(cur + 1, p); cur++ } }, enabled = cur < pages.lastIndex) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowForward, stringResource(R.string.doc_move_right))
+                    // Filters.
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (f in DocFilter.entries) FilterChip(selected = page.filter == f, onClick = {
+                            if (all) pages.forEach { it.filter = f; it.version++ } else { page.filter = f; page.version++ }
+                        }, label = { Text(filterName(f)) })
+                    }
+                    Row(Modifier.clickable { all = !all }.padding(horizontal = 4.dp).semantics { role = Role.Checkbox }, verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Checkbox(checked = all, onCheckedChange = { all = it })
+                        Text(stringResource(R.string.doc_all_pages), fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground)
+                    }
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).navigationBarsPadding().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
+                        ActionButton(Icons.Filled.Crop, stringResource(R.string.doc_crop)) { onCrop(cur) }
+                        ActionButton(Icons.Filled.RotateRight, stringResource(R.string.doc_rotate)) { page.rot = (page.rot + 90) % 360; page.version++ }
+                        ActionButton(Icons.Filled.AddAPhoto, stringResource(R.string.doc_add_page), onAddPage)
+                        ActionButton(Icons.Filled.Delete, stringResource(R.string.doc_delete)) { pages.removeAt(cur); if (cur > 0) cur-- }
                     }
                 }
-            }
-            // Filters.
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (f in DocFilter.entries) FilterChip(selected = page.filter == f, onClick = {
-                    if (all) pages.forEach { it.filter = f; it.version++ } else { page.filter = f; page.version++ }
-                }, label = { Text(filterName(f)) })
-            }
-            Row(Modifier.clickable { all = !all }.padding(horizontal = 4.dp).semantics { role = Role.Checkbox }, verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.material3.Checkbox(checked = all, onCheckedChange = { all = it })
-                Text(stringResource(R.string.doc_all_pages), fontSize = 14.sp, color = MaterialTheme.colorScheme.onBackground)
-            }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).navigationBarsPadding().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
-                ActionButton(Icons.Filled.Crop, stringResource(R.string.doc_crop)) { onCrop(cur) }
-                ActionButton(Icons.Filled.RotateRight, stringResource(R.string.doc_rotate)) { page.rot = (page.rot + 90) % 360; page.version++ }
-                ActionButton(Icons.Filled.AddAPhoto, stringResource(R.string.doc_add_page), onAddPage)
-                ActionButton(Icons.Filled.Delete, stringResource(R.string.doc_delete)) { pages.removeAt(cur); if (cur > 0) cur-- }
+                if (side) Row(Modifier.fillMaxSize()) {
+                    PageArea(Modifier.weight(1f).fillMaxHeight())
+                    Column(Modifier.width(if (wide) 400.dp else 340.dp).fillMaxHeight().verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.Center) { Controls() }
+                } else Column(Modifier.fillMaxSize()) {
+                    PageArea(Modifier.weight(1f).fillMaxWidth())
+                    Controls()
+                }
             }
         }
         if (naming) {
