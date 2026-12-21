@@ -409,6 +409,74 @@ button.badge{color:#fff;font-size:13px;font-weight:600}
 .btn.wide{width:100%;margin-top:12px;min-height:48px}
 .ocrt{font:13px/1.5 ui-monospace,monospace;background:rgba(255,255,255,.06);border-radius:12px;padding:12px;margin-bottom:10px}
 .btn.wide{justify-content:center}
+/* ---------- adaptive shapes (the layout follows the window's width AND height) ---------- */
+.screen{container:scr/size}
+body:not([data-shape=phone])[data-shape] .wrap{grid-template-columns:minmax(0,1fr)}
+body:not([data-shape=phone])[data-shape] .stage{position:static;justify-self:center}
+body[data-shape=land] .phone{height:auto;min-height:0;width:min(880px,94vw);aspect-ratio:19.5/9}
+body[data-shape=fold] .phone{height:min(840px,calc(100vh - 32px));min-height:0;aspect-ratio:7/8;border-radius:34px}
+body[data-shape=tab] .phone{height:auto;min-height:0;width:min(1120px,94vw);aspect-ratio:1.5;border-radius:34px}
+body[data-shape=short] .phone{height:min(470px,calc(100vh - 32px));min-height:0;aspect-ratio:9/10}
+body[data-shape=fold] .screen,body[data-shape=tab] .screen{border-radius:24px}
+body[data-shape=land] .hw,body[data-shape=tab] .hw{display:none}
+
+/* short and wide: controls move to a side rail, the picture keeps the height */
+@container scr (min-aspect-ratio: 1/1){
+  .cam{display:grid;grid-template-columns:auto minmax(0,1fr) clamp(200px,26cqw,300px);grid-template-rows:1fr auto auto auto auto 1fr;padding-top:26px}
+  .cam>.top:not(.tm2){grid-column:1;grid-row:1/-1;flex-direction:column;justify-content:space-around;padding:4px 2px;min-height:0}
+  .cam>.top.tm2{grid-column:3;grid-row:1;align-self:start;flex-wrap:wrap;margin:6px 8px}
+  .cam>.vf{grid-column:2;grid-row:1/-1}
+  .cam>.pro,.cam>.slide{grid-column:3;grid-row:1;align-self:end}
+  .cam>.zoom{grid-column:3;grid-row:2}
+  .cam>.modes{grid-column:3;grid-row:3;padding-inline:30%}
+  .cam>.cats{grid-column:3;grid-row:4}
+  .cam>.ctl{grid-column:3;grid-row:5;padding:6px 10px 8px}
+  .pv{width:auto;height:100%;aspect-ratio:4/3;max-width:100%}
+  .pv.r169{aspect-ratio:16/9}.pv.r11{aspect-ratio:1/1}
+  .rev .ph .fr{width:auto;height:100%;aspect-ratio:4/3;max-width:100%}
+  .rev .ph{padding:0 48px}
+  .cropbox{width:auto;height:100%;max-height:calc(100cqh - 190px)}
+  .scan .ph.pgs .pgwrap{max-width:none;width:auto}
+  .rev.scan:has(.pgs){display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,42%);grid-template-rows:auto 1fr auto auto auto auto 1fr}
+  .rev.scan:has(.pgs)>.ab{grid-column:1/-1}
+  .rev.scan:has(.pgs)>.ph{grid-column:1;grid-row:2/-1}
+  .rev.scan:has(.pgs)>.pstrip{grid-column:2;grid-row:3}
+  .rev.scan:has(.pgs)>.fstrip{grid-column:2;grid-row:4}
+  .rev.scan:has(.pgs)>.allp{grid-column:2;grid-row:5}
+  .rev.scan:has(.pgs)>.acts{grid-column:2;grid-row:6;flex-wrap:wrap;gap:6px 14px}
+  .scan .ph.pgs .pg{height:calc(100cqh - 150px);width:auto}
+  .home{padding-top:40px}
+}
+/* medium and wide (foldables, tablets): roomier, content kept at a readable width */
+@container scr (min-width: 600px){
+  .list{padding-inline:max(0px,calc((100% - 760px)/2))}
+  .ab{padding-inline:max(6px,calc((100% - 760px)/2))}
+  .sheet{left:max(0px,calc((100% - 640px)/2));right:max(0px,calc((100% - 640px)/2))}
+  .dlg{left:50%;right:auto;width:min(420px,90%);transform:translate(-50%,-50%)}
+  .snack{left:50%;right:auto;width:min(480px,90%);transform:translateX(-50%)}
+  .snack.tp{transform:translateX(-50%)}
+  .mg,.fg{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+  .rev .acts,.scan .acts{justify-content:center;gap:28px}
+}
+/* very short (split screen top and bottom): decorations hide first, everything still works */
+@container scr (max-height: 520px){
+  .sb{height:22px;padding-top:2px;font-size:11px}
+  .cam,.app,.rev{padding-top:22px}
+  .top{min-height:40px}
+  .ab{min-height:44px}
+  .bghint,.chint,.sub+.sub{display:none}
+  .modes.sub button{height:28px}
+  .cats button{height:32px}
+  .shut{width:62px;height:62px}.shut i{width:48px;height:48px}
+  .ctl{padding:4px 12px 8px}
+  .rev .acts{padding:4px 6px 8px}
+  .pstrip{padding-block:2px}
+}
+@container scr (max-height: 520px) and (max-aspect-ratio: 1/1){
+  .cam>.zoom{display:none}
+  .scan .ph.pgs .pgwrap{max-width:none;width:auto}
+  .scan .ph.pgs .pg{height:max(110px,calc(100cqh - 300px));width:auto}
+}
 
 .qrpill{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:4;display:inline-flex;align-items:center;gap:6px;max-width:86%;background:rgba(0,0,0,.75);color:#fff;border-radius:22px;padding:4px 4px 4px 12px;font-size:13px}
 .qrpill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

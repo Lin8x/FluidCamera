@@ -603,6 +603,7 @@ function act(a,v,el){
   case 'pindel': S.v.entry=S.v.entry.slice(0,-1); return render();
   case 'pinok': return vaultTry(S.v.entry,true);
   case 'vlock': S.v.locked=true; S.v.decoy=false; return render();
+  case 'shape': document.body.dataset.shape=v; document.querySelectorAll('#shapes button').forEach(b=>b.classList.toggle('on',b.dataset.v===v)); return render();
   case 'state': S.state=v; if(S.screen!=='cam')go('cam'); return render();
   case 'jump': return jump(v);
   case 'hw':
@@ -625,6 +626,7 @@ function jump(v){
 
 /* guide panel */
 $('#jumps').innerHTML=[['home','home','Home screen and widget'],['cam','photo_camera','Viewfinder'],['more','apps','More modes'],['frames','filter_frames','Photo frames'],['docscan','document_scanner','Document mode'],['doccrop','crop','Document: adjust corners'],['docpages','library_books','Document: pages and filters'],['pro','tune','Pro controls'],['review','photo','Review and edit hand-off'],['bgmode','radio_button_checked','Background mode'],['bg','tune','Background settings'],['bglib','lock_open','Background captures'],['screenoff','mobile_off','Screen off while recording'],['shade','expand_more','Quick settings tile'],['vault','lock','Vault'],['settings','settings','Settings'],['about','system_update','About and updates']].map(([v,i,l])=>`<button data-a="jump" data-v="${v}">${ic(i,'s')}${l}</button>`).join('');
+$('#shapes').innerHTML=[['phone','smartphone','Phone'],['land','stay_current_landscape','Phone sideways'],['fold','devices_fold','Foldable / small tablet'],['tab','tablet','Tablet landscape'],['short','splitscreen','Split screen (very short)']].map(([v,i,l])=>`<button data-a="shape" data-v="${v}" class="${v==='phone'?'on':''}">${ic(i,'s')}${l}</button>`).join('');
 $('#states').innerHTML=[['normal','Normal'],['denied','Camera permission denied'],['busy','Camera in use'],['storage','Storage almost full'],['hot','Phone too warm']].map(([v,l])=>`<button data-a="state" data-v="${v}">${l}</button>`).join('');
 
 /* events */
