@@ -266,7 +266,10 @@ class CameraRig(private val context: Context) {
         val group = UseCaseGroup.Builder().apply {
             cases.forEach { addUseCase(it) }
             // The photo crop (4:3, 16:9, 1:1); the preview is laid out at the same ratio, so what you see is what you get.
-            if (!cfg.video) setViewPort(ViewPort.Builder(Rational(cfg.ratio.w, cfg.ratio.h), cfg.targetRotation).build())
+            // Only 1:1 needs a crop, and a square is the same whichever way the phone is held. 4:3 and 16:9 photos
+            // are the camera's whole frame at that shape (the preview shows all of it). Before, a 3:4 crop was fixed
+            // when the camera started (phone upright), so photos taken sideways were cut to a tall 3:4 strip.
+            if (!cfg.video && cfg.ratio == Ratio.R1_1) setViewPort(ViewPort.Builder(Rational(1, 1), cfg.targetRotation).build())
         }.build()
         var sel = selector(cfg.front)
         if (cfg.extension != ExtensionMode.NONE && !cfg.video && !cfg.pro && cfg.analyzer == null) {
@@ -564,6 +567,12 @@ class CameraRig(private val context: Context) {
         ic.takePicture(ImageCapture.OutputFileOptions.Builder(tmp).build(), io, object : ImageCapture.OnImageSavedCallback {
             override fun onImageSaved(output: ImageCapture.OutputFileResults) {
                 val saved = runCatching {
+                    // What the camera actually delivered, for the diagnostics (size, turn, any zoom crop).
+                    runCatching {
+                        val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        android.graphics.BitmapFactory.decodeFile(tmp.path, o)
+                        Diag.log(app, "photo: ${o.outWidth}x${o.outHeight}, turned ${androidx.exifinterface.media.ExifInterface(tmp).rotationDegrees}°, ratio ${config.ratio}, crop rect ${ic.resolutionInfo?.cropRect}, zoom crop ${"%.2f".format(crop)}")
+                    }
                     Media.finishPhoto(tmp, stripDevice, crop, lowRam)
                     val now = System.currentTimeMillis()
                     val name = Media.name(video = false, now = now)

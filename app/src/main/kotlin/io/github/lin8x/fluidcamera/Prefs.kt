@@ -118,6 +118,16 @@ class Prefs(context: Context) {
     var shutterSound: Boolean
         get() = sp.getBoolean("shutterSound", true)
         set(v) = sp.edit { putBoolean("shutterSound", v) }
+    var shutterKind: ShutterSound
+        get() = enumOf("shutterKind", ShutterSound.CLASSIC)
+        set(v) = sp.edit { putString("shutterKind", v.name) }
+    /** Media volume by default, so the shutter is heard even with the phone on vibrate. */
+    var soundOutput: SoundOutput
+        get() = enumOf("soundOutput", SoundOutput.MEDIA)
+        set(v) = sp.edit { putString("soundOutput", v.name) }
+    var videoSounds: Boolean
+        get() = sp.getBoolean("videoSounds", true)
+        set(v) = sp.edit { putBoolean("videoSounds", v) }
 
     // Buttons and gestures
     var volumeKeys: VolumeAction

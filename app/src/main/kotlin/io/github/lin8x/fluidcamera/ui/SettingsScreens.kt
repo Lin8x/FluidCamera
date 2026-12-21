@@ -181,7 +181,24 @@ fun SettingsScreen(onBack: () -> Unit, onBackground: () -> Unit, onAbout: () -> 
             ChoiceRow(Icons.Filled.Folder, stringResource(R.string.set_save_to), places, p.saveTo) {
                 if (it == SaveTo.FOLDER) pickFolder.launch(null) else { p.saveTo = it; changed() }
             }
-            SwitchRow(Icons.Filled.VolumeUp, stringResource(R.string.set_shutter_sound), stringResource(R.string.set_shutter_sound_sub), p.shutterSound) { p.shutterSound = it; changed() }
+            Section(stringResource(R.string.sec_sounds))
+            // Some phones and countries require the shutter sound; then it always plays and can't be switched off.
+            val forced = remember { runCatching { androidx.camera.core.CameraInfo.mustPlayShutterSound() }.getOrDefault(false) }
+            val preview = remember { io.github.lin8x.fluidcamera.Sounds(ctx) }
+            SwitchRow(Icons.Filled.VolumeUp, stringResource(R.string.set_shutter_sound),
+                stringResource(if (forced) R.string.set_shutter_forced else R.string.set_shutter_sound_sub2), p.shutterSound || forced) { if (!forced) { p.shutterSound = it; changed() } }
+            if (!forced) {
+                ChoiceRow(null, stringResource(R.string.set_shutter_kind), listOf(
+                    io.github.lin8x.fluidcamera.ShutterSound.CLASSIC to stringResource(R.string.snd_classic),
+                    io.github.lin8x.fluidcamera.ShutterSound.SOFT to stringResource(R.string.snd_soft),
+                    io.github.lin8x.fluidcamera.ShutterSound.MECHANICAL to stringResource(R.string.snd_mechanical),
+                    io.github.lin8x.fluidcamera.ShutterSound.DIGITAL to stringResource(R.string.snd_digital)), p.shutterKind,
+                    sub = stringResource(R.string.set_shutter_kind_sub)) { p.shutterKind = it; preview.preview(it); changed() }
+                ChoiceRow(null, stringResource(R.string.set_sound_output), listOf(
+                    io.github.lin8x.fluidcamera.SoundOutput.MEDIA to stringResource(R.string.snd_media),
+                    io.github.lin8x.fluidcamera.SoundOutput.NOTIFICATION to stringResource(R.string.snd_notification)), p.soundOutput) { p.soundOutput = it; preview.preview(p.shutterKind); changed() }
+                SwitchRow(null, stringResource(R.string.set_video_sounds), null, p.videoSounds) { p.videoSounds = it; changed() }
+            }
 
             Section(stringResource(R.string.sec_buttons))
             ChoiceRow(Icons.Filled.VolumeUp, stringResource(R.string.set_volume_keys), listOf(

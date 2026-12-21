@@ -164,9 +164,9 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     private var bindJob: Job? = null
     private var timerJob: Job? = null
     // Loaded off the main thread, so the first shutter press doesn't wait for disk.
-    private val sound = MediaActionSound().also { s ->
-        Thread { listOf(MediaActionSound.SHUTTER_CLICK, MediaActionSound.START_VIDEO_RECORDING, MediaActionSound.STOP_VIDEO_RECORDING).forEach { runCatching { s.load(it) } } }.start()
-    }
+    /** Shutter and video sounds (choice and volume in Settings). */
+    val sounds = Sounds(context)
+
     private val orientation = object : OrientationEventListener(context) {
         override fun onOrientationChanged(deg: Int) {
             if (deg == ORIENTATION_UNKNOWN) return
@@ -395,7 +395,8 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     }
 
     private fun playSound(which: Int) {
-        if (prefs.shutterSound || info.mustPlayShutterSound) runCatching { sound.play(which) }
+        val kind = when (which) { MediaActionSound.START_VIDEO_RECORDING -> Sounds.Kind.START; MediaActionSound.STOP_VIDEO_RECORDING -> Sounds.Kind.STOP; else -> Sounds.Kind.SHUTTER }
+        sounds.play(kind, forced = info.mustPlayShutterSound)
     }
 
     /** The shutter: a photo (after the timer), or start/stop a video, or start/stop background capture. */
@@ -557,5 +558,5 @@ class CameraController(private val context: Context, private val owner: Lifecycl
         }
     }
 
-    fun close() { rig.close(); runCatching { sound.release() } }
+    fun close() { rig.close(); sounds.release() }
 }

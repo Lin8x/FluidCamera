@@ -524,4 +524,17 @@
     <string name="bg_why_storage_floor">The phone is almost full (%1$d MB left), so recording stopped to keep it working. Free some space to record longer.</string>
     <string name="bg_storage_warning_title">Storage is getting low</string>
     <string name="bg_storage_warning">%1$d MB left. Recording carries on until about 100 MB are left.</string>
+    <string name="sec_sounds">Sounds</string>
+    <string name="set_shutter_sound_sub2">On by default</string>
+    <string name="set_shutter_forced">Your phone or country requires the shutter sound, so it always plays</string>
+    <string name="set_shutter_kind">Shutter sound</string>
+    <string name="set_shutter_kind_sub">Choosing one plays it</string>
+    <string name="snd_classic">Classic</string>
+    <string name="snd_soft">Soft</string>
+    <string name="snd_mechanical">Mechanical</string>
+    <string name="snd_digital">Digital beep</string>
+    <string name="set_sound_output">Play sounds through</string>
+    <string name="snd_media">Media volume (heard even on vibrate)</string>
+    <string name="snd_notification">Notification volume (follows silent and vibrate)</string>
+    <string name="set_video_sounds">Video start and stop sounds</string>
 </resources>
