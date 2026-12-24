@@ -45,7 +45,7 @@ jobs:
       - name: GStreamer
         run: scripts\windows.ps1 setup
       - name: ${{ matrix.what }}
-        timeout-minutes: 15
+        timeout-minutes: 30   # compiling everything takes 15 when Cargo.lock has changed
         run: scripts\windows.ps1 ${{ matrix.what }}
       - uses: actions/cache/save@v5   # also when a test failed: the next try starts from here
         if: ${{ !cancelled() && steps.cache.outputs.cache-hit != 'true' }}
