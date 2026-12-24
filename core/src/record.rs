@@ -40,13 +40,18 @@ fn encoder(name: &str, kbps: u32, fps: i32) -> String {
     let gop = fps * 2;
     match name {
         "vah264enc" | "vah264lpenc" => format!("{name} bitrate={kbps} key-int-max={gop} ! h264parse"),
+        "mfh264enc" => format!("{name} bitrate={kbps} gop-size={gop} rc-mode=pcvbr max-bitrate={} ! h264parse", kbps * 3 / 2),
         "nvh264enc" => format!("{name} bitrate={kbps} gop-size={gop} ! h264parse"),
         "x264enc" => format!("{name} bitrate={kbps} key-int-max={gop} speed-preset=superfast bframes=0 rc-lookahead=5 sync-lookahead=0 threads=4 ! h264parse"),
         "openh264enc" => format!("{name} bitrate={} gop-size={gop} complexity=low rate-control=bitrate ! h264parse", kbps * 1000),
         _ => format!("vp8enc target-bitrate={} keyframe-max-dist={gop} deadline=1 cpu-used=8 threads=4 end-usage=vbr", kbps * 1000),
     }
 }
-const ENCODERS: [&str; 6] = ["vah264enc", "vah264lpenc", "nvh264enc", "x264enc", "openh264enc", "vp8enc"];
+#[cfg(not(windows))]
+pub const ENCODERS: [&str; 6] = ["vah264enc", "vah264lpenc", "nvh264enc", "x264enc", "openh264enc", "vp8enc"];
+/// Media Foundation brings the graphics card's encoder, and Windows' own where there is none.
+#[cfg(windows)]
+pub const ENCODERS: [&str; 2] = ["mfh264enc", "vp8enc"];
 
 fn kbps(size: (u32, u32), fps: i32) -> u32 {
     (size.0 as f64 * size.1 as f64 * fps.clamp(15, 60) as f64 * 0.13 / 1000.0) as u32
@@ -92,6 +97,7 @@ fn sound_encoder(webm: bool) -> &'static str {
     let have = |n: &str| gst::ElementFactory::find(n).is_some();
     match () {
         _ if webm => "opusenc bitrate=128000",
+        _ if have("mfaacenc") => "mfaacenc bitrate=160000 ! aacparse",
         _ if have("fdkaacenc") => "fdkaacenc bitrate=160000 ! aacparse",
         _ if have("avenc_aac") => "avenc_aac bitrate=160000 ! aacparse",
         _ if have("voaacenc") => "voaacenc bitrate=160000 ! aacparse",
@@ -363,6 +369,8 @@ impl Mic {
     pub fn start(id: &str, sound: OnSound, level: impl Fn(f64) + Send + Sync + 'static, lost: impl Fn() + Send + Sync + 'static) -> Result<Self> {
         let src = if let Some(t) = id.strip_prefix("test:") {
             format!("audiotestsrc is-live=true {t}")
+        } else if cfg!(windows) {
+            "wasapi2src name=src provide-clock=false buffer-time=200000 latency-time=20000".into()
         } else {
             "pulsesrc name=src client-name=FluidCamera provide-clock=false buffer-time=200000 latency-time=20000".into()
         };
@@ -559,6 +567,8 @@ mod tests {
         assert!(peek(&files[1]).is_ok());
     }
 
+    // Only Linux has a file that is always full.
+    #[cfg(target_os = "linux")]
     #[test]
     fn a_full_disk_is_reported() {
         let first = test_frame(320, 180, |_, _| 0);

@@ -11,6 +11,8 @@ pub enum Source {
     V4l2(String),
     /// A camera that only PipeWire knows (virtual cameras, network cameras, the camera portal).
     PipeWire(String),
+    /// A camera Windows knows, by its device path.
+    Mf(String),
     /// Made-up pictures for tests and screenshots: a GStreamer pattern name or a PNG file.
     Test(String),
 }
@@ -144,7 +146,12 @@ fn summary(q: &[Quality]) -> String {
     }
 }
 
-/// Built in, USB or virtual, from what the kernel says about the port it is on.
+/// Built in, USB or virtual, from what the system says about the port it is on.
+#[cfg(windows)]
+fn place(path: Option<&str>) -> &'static str {
+    path.map_or("Virtual", crate::desktop::camera_place)
+}
+#[cfg(not(windows))]
 fn place(path: Option<&str>) -> &'static str {
     let Some(node) = path.and_then(|p| p.rsplit('/').next()) else { return "Virtual" };
     let Ok(dev) = std::fs::canonicalize(format!("/sys/class/video4linux/{node}/device")) else { return "Virtual" };
@@ -184,8 +191,9 @@ fn camera(d: &gst::Device) -> Option<Camera> {
     }
     let props = d.properties();
     let get = |k: &str| props.as_ref().and_then(|p| p.get::<String>(k).ok());
-    let path = get("api.v4l2.path").or_else(|| get("device.path")).filter(|p| p.starts_with("/dev/video"));
+    let path = get("api.v4l2.path").or_else(|| get("device.path")).filter(|p| cfg!(windows) || p.starts_with("/dev/video"));
     let source = match &path {
+        Some(p) if cfg!(windows) => Source::Mf(p.clone()),
         Some(p) => Source::V4l2(p.clone()),
         None => Source::PipeWire(get("node.name").or_else(|| get("object.serial"))?),
     };
@@ -210,6 +218,10 @@ fn camera(d: &gst::Device) -> Option<Camera> {
 fn mic(d: &gst::Device) -> Option<Mic> {
     let props = d.properties()?;
     let get = |k: &str| props.get::<String>(k).ok();
+    // The same on Windows, and its entry for "whatever is the default", which the app offers itself.
+    if props.get::<bool>("wasapi2.device.loopback") == Ok(true) || props.get::<bool>("device.default") == Ok(true) {
+        return None;
+    }
     // "Monitor of …" records what the speakers play, not a microphone.
     if get("device.class").as_deref() == Some("monitor") || get("media.class").is_some_and(|c| c.contains("Sink")) {
         return None;

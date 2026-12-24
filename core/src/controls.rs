@@ -48,6 +48,23 @@ pub fn to_slider(c: Control, r: Range, value: i32) -> u8 {
 #[cfg(target_os = "linux")]
 pub use v4l2::Device;
 
+/// Not on this system yet, so no camera is listed as having any and Pro stays hidden.
+#[cfg(not(target_os = "linux"))]
+pub struct Device;
+#[cfg(not(target_os = "linux"))]
+impl Device {
+    pub fn open(_: &str) -> Option<Self> {
+        None
+    }
+    pub fn list(&self) -> Vec<(Control, u8)> {
+        vec![]
+    }
+    pub fn set(&self, _: Control, _: u8) -> bool {
+        false
+    }
+    pub fn automatic(&self) {}
+}
+
 #[cfg(target_os = "linux")]
 mod v4l2 {
     use super::*;

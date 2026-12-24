@@ -8,6 +8,28 @@ Needs a display (scripts/test.sh starts a virtual one with a window manager and 
 import os, subprocess, sys, threading, time
 from app import App
 
+WINDOWS = os.name == "nt"
+if WINDOWS:
+    import ctypes
+    KEYS = {"space": 0x20, "Escape": 0x1B, "Right": 0x27, "plus": 0xBB, "minus": 0xBD, "comma": 0xBC}
+
+    def type_text(text):
+        for c in text:
+            press_key(c)
+
+    def press_key(k):
+        code = KEYS.get(k) or ord(k.upper())
+        # "+" is Shift and the = key.
+        for key, up in ([(0x10, 0)] if k == "plus" else []) + [(code, 0), (code, 2)] + ([(0x10, 2)] if k == "plus" else []):
+            ctypes.windll.user32.keybd_event(key, 0, up, 0)
+        time.sleep(0.05)
+else:
+    def type_text(text):
+        subprocess.run(["xdotool", "type", text], check=True)
+
+    def press_key(k):
+        subprocess.run(["xdotool", "key", k], check=True)
+
 EXE, SHOTS = sys.argv[1], (sys.argv[2] if len(sys.argv) > 2 else None)
 SHAPES = {"narrow-tall": (400, 740), "medium": (740, 760), "wide": (1080, 680), "very-wide": (1640, 760), "short-wide": (860, 440), "very-short": (640, 340)}
 WANT = {"narrow-tall": "stack", "medium": "mid", "wide": "side", "very-wide": "side", "short-wide": "side", "very-short": "side"}
@@ -69,7 +91,7 @@ def survives_resizing(a):
         assert a.get("captures.item.path") == chosen
     a.js("(function(){ win.section = 'privacy'; win.screen = 'set'; win.ask = 'lock' })()")
     time.sleep(0.2)
-    subprocess.run(["xdotool", "type", "48"], check=True)
+    type_text("48")
     for w, h in SHAPES.values():
         resize(a, w, h)
         assert a.get("win.section === 'privacy' && win.activeFocusItem.text === '48'")
@@ -99,7 +121,28 @@ PREVIEW = """(function() { const find = i => { if (i.codeTapped !== undefined &&
 
 
 def xdo(*args):
-    subprocess.run(["xdotool", *map(str, args)], check=True)
+    if not WINDOWS:
+        subprocess.run(["xdotool", *map(str, args)], check=True)
+        return
+    # What the tests use of xdotool, with Windows' own calls.
+    user, what = ctypes.windll.user32, args[0]
+    down, up = {1: (0x02, 0x04), 2: (0x20, 0x40)}.get(args[-1], (0, 0))
+    if what == "mousemove":
+        user.SetCursorPos(args[1], args[2])
+    elif what == "key":
+        press_key(args[1])
+    elif what == "mousedown":
+        user.mouse_event(down, 0, 0, 0, 0)
+    elif what == "mouseup":
+        user.mouse_event(up, 0, 0, 0, 0)
+    elif args[-1] in (4, 5):
+        user.mouse_event(0x800, 0, 0, 120 if args[-1] == 4 else -120, 0)
+    else:
+        for _ in range(args[2] if "--repeat" in args else 1):
+            user.mouse_event(down, 0, 0, 0, 0)
+            user.mouse_event(up, 0, 0, 0, 0)
+            time.sleep(0.06)
+    time.sleep(0.02)
 
 
 def mouse(a, x, y):
@@ -148,6 +191,22 @@ def zoom_while_taking(a):
         a.until("Store.zoom === 2")
         a.js("win.panel = ''")
     print("  ok zooming by wheel, keys, two fingers and buttons in every shape")
+    if WINDOWS:
+        # Comparing pictures needs ImageMagick and gst-launch, and that code is the same everywhere. This only leaves
+        # another photo and a video for the next test.
+        n = a.get("Store.call('captures').length")
+        a.js("win.shoot()")
+        a.until(f"Store.call('captures').length > {n}")
+        a.js("Store.set({ category: 'video', mode: 'video', zoom: 1 })")
+        a.until("Store.live && Store.mode === 'video'")
+        n = a.get("Store.call('captures').length")
+        a.js("win.shoot()")
+        a.until("Store.rec && Store.seconds >= 2")
+        a.js("win.shoot()")
+        a.until(f"!Store.rec && Store.call('captures').length > {n}")
+        a.js("Store.set({ category: 'photo', mode: 'photo' })")
+        a.until("Store.live")
+        return
 
     resize(a, 1080, 680)
     a.js("Store.setting('mirror', false)")
@@ -368,7 +427,7 @@ def zoom_in_captures(a):
 
 def keys(a):
     resize(a, 1080, 680)
-    press = lambda k: (subprocess.run(["xdotool", "key", k], check=True), time.sleep(0.25))
+    press = lambda k: (press_key(k), time.sleep(0.25))
     a.js("win.requestActivate()")
     n = a.get("Store.call('captures').length")
     press("space")
@@ -460,6 +519,43 @@ def background():
     a.quit()
 
 
+def background_on_windows():
+    """As above, but Windows' notifications can't be stood in for, so this goes through second starts."""
+    a = App(EXE, desktop=True)
+    a.until("Store.live")
+    a.js("Store.set({ category: 'video', mode: 'bg' })")
+    a.js("win.shoot()")
+    a.until("win.away && Store.seconds >= 1")
+    a.until("win.miniOpen")
+    again = lambda what: subprocess.run([EXE, what], timeout=20, env=dict(os.environ, FLUIDCAMERA_HOME=a.home)).returncode
+    assert again("--photo") == 0
+    a.until("Store.latest.length === 1")
+    assert a.get("!!Store.rec"), "the photo didn't stop the video"
+    assert again("--bg-video") == 0
+    a.until("!Store.rec && !Store.live")
+    print("  ok background video runs minimised, and the taskbar actions reach it")
+    a.js("Store.call('shortcuts')")
+    a.until("Store.keys.photo === 'Ctrl+Alt+Shift+P' && Store.settings.shortcuts")
+    down = [0x11, 0x12, 0x10, ord("B")]
+    for k, up in [(k, 0) for k in down] + [(k, 2) for k in reversed(down)]:
+        ctypes.windll.user32.keybd_event(k, 0, up, 0)
+    a.until("Store.rec && Store.rec.kind === 'photo'")
+    print("  ok global shortcuts")
+    a.js("bring()")
+    a.until("!win.away && !win.miniOpen")
+    a.js("win.close()")
+    a.until("win.ask === 'close'")
+    assert a.get("!!Store.rec"), "closing asks first and keeps recording"
+    a.js("dialog.stopAndQuit()")
+    assert a.p.wait(20) == 0
+    left = os.listdir(os.path.join(a.home, "d", "fluidcamera", "background"))
+    assert sum(f.endswith((".mp4", ".webm")) for f in left) == 1 and any(f.endswith(".jpg") for f in left), left
+    print("  ok closing asks, saves and ends")
+    log = a.errors()
+    assert "notification:" not in log and "desktop:" not in log, log
+    a.quit()
+
+
 def shortcuts():
     """Global shortcuts, against a stand-in for the desktop's portal."""
     from gi.repository import Gio, GLib
@@ -507,6 +603,9 @@ zoom_in_captures(app)
 err = [l for l in app.errors().splitlines() if ".qml" in l]
 app.quit()
 assert not err, "\n".join(err)
-background()
-shortcuts()
+if WINDOWS:
+    background_on_windows()
+else:
+    background()
+    shortcuts()
 print("window tests passed")

@@ -21,8 +21,10 @@ switch ($What) {
   'lint' { cargo clippy --locked --workspace --all-targets --features testing -- -D warnings }
   'core' { cargo test --locked -p fluidcamera-core --no-fail-fast }
   'window' {
+    # GitHub's machines start with a small screen.
+    if ($env:CI) { Set-DisplayResolution -Width 1920 -Height 1080 -Force }
     cargo build --locked -p fluidcamera --features testing
-    python -W ignore linux\tests\window.py target\debug\fluidcamera.exe build\shapes
+    python -u -W ignore linux\tests\window.py target\debug\fluidcamera.exe build\shapes
   }
   'check' { packaging\windows\check.ps1 -Dir dist -Shots build\shapes }
   'exe' { cargo build --locked --release -p fluidcamera }

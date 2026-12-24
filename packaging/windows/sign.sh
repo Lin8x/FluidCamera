@@ -16,5 +16,6 @@ with_key --local-user "$fpr" --armor --detach-sign --output "$out" "$exe"
 gpgconf --kill all >/dev/null 2>&1 || true
 rm -rf "$GNUPGHOME"; mkdir -m 700 "$GNUPGHOME"
 gpg --batch --quiet --import "$key"
-gpg --batch --status-fd 1 --verify "$out" "$exe" 2>/dev/null | grep -q "VALIDSIG .*$fpr" || { echo "The signature doesn't check out." >&2; exit 1; }
+said="$(gpg --batch --status-fd 1 --verify "$out" "$exe" 2>/dev/null || true)"
+grep -q "VALIDSIG .*$fpr" <<<"$said" || { echo "The signature doesn't check out." >&2; exit 1; }
 echo "Signed with $fpr"

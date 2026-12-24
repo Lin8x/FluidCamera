@@ -37,6 +37,8 @@ pub struct Settings {
     pub mini: bool,
     /// Minutes, 0 for never.
     pub stop_after: u32,
+    /// Global shortcuts are on. Only Windows needs this; on Linux the desktop remembers them.
+    pub shortcuts: bool,
     // Updates
     pub check: bool,
     pub beta: bool,
@@ -46,30 +48,66 @@ pub struct Settings {
     pub height: u32,
 }
 
+#[cfg(not(windows))]
 fn home() -> PathBuf {
     std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| "/".into())
 }
+#[cfg(not(windows))]
 fn xdg(var: &str, fallback: &str) -> PathBuf {
     std::env::var_os(var).map(PathBuf::from).filter(|p| p.is_absolute()).unwrap_or_else(|| home().join(fallback))
 }
 /// Settings and the lock.
+#[cfg(not(windows))]
 pub fn config_dir() -> PathBuf {
     xdg("XDG_CONFIG_HOME", ".config").join("fluidcamera")
 }
 /// Background captures and own photo frames.
+#[cfg(not(windows))]
 pub fn data_dir() -> PathBuf {
     xdg("XDG_DATA_HOME", ".local/share").join("fluidcamera")
 }
 /// Small pictures that can be made again.
+#[cfg(not(windows))]
 pub fn cache_dir() -> PathBuf {
     xdg("XDG_CACHE_HOME", ".cache").join("fluidcamera")
 }
 
 /// The desktop's own Pictures or Videos folder, whatever it is called in the person's language.
+#[cfg(not(windows))]
 fn user_dir(key: &str, fallback: &str) -> PathBuf {
     let text = std::fs::read_to_string(xdg("XDG_CONFIG_HOME", ".config").join("user-dirs.dirs")).unwrap_or_default();
     parse_user_dir(&text, key, &home()).unwrap_or_else(|| home().join(fallback))
 }
+
+/// Windows: under AppData, or all under FLUIDCAMERA_HOME when that is set, which the tests use.
+#[cfg(windows)]
+fn app_data(var: &str, test: &str) -> PathBuf {
+    match std::env::var_os("FLUIDCAMERA_HOME") {
+        Some(h) => PathBuf::from(h).join(test),
+        None => std::env::var_os(var).map(PathBuf::from).unwrap_or_else(std::env::temp_dir),
+    }
+}
+#[cfg(windows)]
+pub fn config_dir() -> PathBuf {
+    app_data("APPDATA", "c").join("fluidcamera")
+}
+#[cfg(windows)]
+pub fn data_dir() -> PathBuf {
+    app_data("LOCALAPPDATA", "d").join("fluidcamera")
+}
+#[cfg(windows)]
+pub fn cache_dir() -> PathBuf {
+    app_data("LOCALAPPDATA", "d").join("fluidcamera").join("cache")
+}
+#[cfg(windows)]
+fn user_dir(key: &str, fallback: &str) -> PathBuf {
+    if let Some(h) = std::env::var_os("FLUIDCAMERA_HOME") {
+        return PathBuf::from(h).join(fallback);
+    }
+    let home = || std::env::var_os("USERPROFILE").map(PathBuf::from).unwrap_or_default().join(fallback);
+    crate::desktop::known_folder(key == "VIDEOS").unwrap_or_else(home)
+}
+#[cfg(not(windows))]
 fn parse_user_dir(text: &str, key: &str, home: &Path) -> Option<PathBuf> {
     let line = text.lines().find_map(|l| l.trim().strip_prefix(&format!("XDG_{key}_DIR=")))?;
     let v = line.trim().trim_matches('"');
@@ -106,6 +144,7 @@ impl Default for Settings {
             minimise: true,
             mini: true,
             stop_after: 0,
+            shortcuts: false,
             check: true,
             beta: false,
             last_check: 0,
@@ -176,6 +215,7 @@ mod tests {
         assert!(f.with_extension("json.broken").exists());
     }
 
+    #[cfg(not(windows))]
     #[test]
     fn finds_the_picture_folder_in_any_language() {
         let h = Path::new("/home/ada");

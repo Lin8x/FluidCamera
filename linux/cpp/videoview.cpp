@@ -1,8 +1,12 @@
 #include "videoview.h"
 #include "core.h"
 #include <QtCore/QMutex>
+#ifdef Q_OS_WIN
+#include "planes_d3d11.h"
+#else
 #include <QtGui/QOpenGLContext>
 #include <QtGui/QOpenGLFunctions>
+#endif
 #include <QtQuick/QQuickWindow>
 #include <QtQuick/QSGGeometryNode>
 #include <QtQuick/QSGImageNode>
@@ -17,7 +21,9 @@ namespace {
 QMutex viewsLock;
 QList<VideoView *> views;
 
+#ifndef Q_OS_WIN
 struct Planes {
+    static constexpr auto api = QSGRendererInterface::OpenGL;
     GLuint id[3] = {0, 0, 0};
     std::unique_ptr<QSGTexture> tex[3];
     QSize size;
@@ -63,7 +69,9 @@ struct Planes {
         serial = f.serial;
         std::memcpy(colour, f.colour, sizeof colour);
     }
+    bool ready() const { return id[0] != 0; }
 };
+#endif
 
 class Material : public QSGMaterial {
 public:
@@ -165,7 +173,7 @@ QSGNode *VideoView::updatePaintNode(QSGNode *old, UpdatePaintNodeData *) {
         return nullptr;
     }
     const auto api = window()->rendererInterface()->graphicsApi();
-    if (api == QSGRendererInterface::OpenGL) {
+    if (api == Planes::api) {
         auto *n = static_cast<GpuNode *>(old);
         FcFrame f;
         if (fc_frame_acquire(m_source, n ? n->material.planes.serial : 0, &f)) {
@@ -177,6 +185,10 @@ QSGNode *VideoView::updatePaintNode(QSGNode *old, UpdatePaintNodeData *) {
         }
         if (!n)
             return nullptr;
+        if (!n->material.planes.ready()) {
+            delete n;
+            return nullptr;
+        }
         QRectF uv = part(n->material.planes.size, box.size(), m_zoom, m_fit);
         if (m_mirror)
             uv = QRectF(uv.right(), uv.y(), -uv.width(), uv.height());

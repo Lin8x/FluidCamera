@@ -18,7 +18,32 @@ fn shaders(out: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
+/// The icon, name and version that Windows shows for the .exe.
+#[cfg(windows)]
+fn about_the_program() {
+    println!("cargo::rerun-if-changed=../packaging/windows/fluidcamera.ico");
+    let mut r = winresource::WindowsResource::new();
+    r.set_icon("../packaging/windows/fluidcamera.ico").set("ProductName", "FluidCamera").set("FileDescription", "FluidCamera").set("LegalCopyright", "Apache-2.0");
+    r.compile().expect("the Windows resource compiler (rc.exe, from the Windows SDK)");
+}
+
+/// Where Qt keeps rhi/qrhi.h, which cpp/planes_d3d11.h needs. It fits only the Qt it came with, and that is the one the
+/// Windows packages bring.
+fn qt_private_headers() -> [PathBuf; 2] {
+    let ask = |what: &str| {
+        let o = Command::new(std::env::var("QMAKE").unwrap_or("qmake".into())).args(["-query", what]).output().expect("run qmake");
+        String::from_utf8_lossy(&o.stdout).trim().to_string()
+    };
+    let gui = Path::new(&ask("QT_INSTALL_HEADERS")).join("QtGui").join(ask("QT_VERSION"));
+    [gui.join("QtGui"), gui]
+}
+
 fn main() {
+    if std::env::var("CARGO_CFG_TARGET_ENV").is_ok_and(|e| e == "msvc") {
+        // Microsoft's compiler takes source files for the PC's old code page otherwise, and "×" becomes "Ã—".
+        // SAFETY: nothing else runs yet.
+        unsafe { std::env::set_var("CL", "/utf-8") };
+    }
     let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("set by cargo"));
     let mut qrc = String::from("<RCC><qresource prefix=\"/fc\">");
     let here = std::env::current_dir().expect("a folder");
@@ -29,7 +54,8 @@ fn main() {
     let qrc_file = out.join("fc.qrc");
     std::fs::write(&qrc_file, qrc).expect("write fc.qrc");
 
-    let mut qml: Vec<PathBuf> = std::fs::read_dir("qml").expect("qml").flatten().map(|e| e.path()).collect();
+    // These become addresses inside the program, so they need "/" on Windows too.
+    let mut qml: Vec<PathBuf> = std::fs::read_dir("qml").expect("qml").flatten().map(|e| format!("qml/{}", e.file_name().to_string_lossy()).into()).collect();
     qml.sort();
     let (js, qml): (Vec<_>, Vec<_>) = qml.into_iter().partition(|p| p.extension().is_some_and(|e| e == "js"));
     println!("cargo::rerun-if-changed=qml");
@@ -50,6 +76,10 @@ fn main() {
     // SAFETY: only adds a define and warnings to the C++ compiler's command line.
     let b = unsafe {
         b.cc_builder(move |c| {
+            // Windows' headers define min and max as macros otherwise.
+            if std::env::var("CARGO_CFG_WINDOWS").is_ok() {
+                c.define("NOMINMAX", None).define("WIN32_LEAN_AND_MEAN", None).includes(qt_private_headers());
+            }
             c.flag_if_supported("-Wall").flag_if_supported("-Wno-unused-parameter");
             if testing {
                 c.define("FC_TESTING", None);
@@ -57,9 +87,14 @@ fn main() {
         })
     };
     b.build();
-    // The AppImage and the tarball bring their own libraries, next to the program.
-    println!("cargo::rustc-link-arg-bins=-Wl,-rpath,$ORIGIN/../lib");
-    println!("cargo::rustc-link-arg-bins=-Wl,--as-needed");
+    if std::env::var("CARGO_CFG_WINDOWS").is_ok() {
+        #[cfg(windows)]
+        about_the_program();
+    } else {
+        // The AppImage and the tarball bring their own libraries, next to the program.
+        println!("cargo::rustc-link-arg-bins=-Wl,-rpath,$ORIGIN/../lib");
+        println!("cargo::rustc-link-arg-bins=-Wl,--as-needed");
+    }
     for f in ["videoview", "frameart", "host"] {
         println!("cargo::rerun-if-changed=cpp/{f}.h");
         println!("cargo::rerun-if-changed=cpp/{f}.cpp");

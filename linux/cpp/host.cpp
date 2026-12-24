@@ -19,8 +19,12 @@
 #include <QtQml/QQmlApplicationEngine>
 #include <QtQml/QQmlContext>
 #include <QtQuick/QQuickWindow>
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
 #ifdef FC_TESTING
 #include <QtCore/QSocketNotifier>
+#include <thread>
 #include <QtQml/QQmlExpression>
 #include <QtTest/QTest>
 #include <QtTest/qtesttouch.h>
@@ -33,7 +37,7 @@ Host::Host(QObject *parent) : QObject(parent) {
     connect(qGuiApp, &QGuiApplication::paletteChanged, this, &Host::darkChanged);
 #endif
 }
-bool Host::canFloat() const { return QGuiApplication::platformName() == QLatin1String("xcb") || qEnvironmentVariableIsSet("FLUIDCAMERA_FLOAT"); }
+bool Host::canFloat() const { return QGuiApplication::platformName() == QLatin1String("xcb") || QGuiApplication::platformName() == QLatin1String("windows") || qEnvironmentVariableIsSet("FLUIDCAMERA_FLOAT"); }
 bool Host::dark() const {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     return QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
@@ -45,6 +49,11 @@ bool Host::calm() const {
     // Plasma's animation speed (0 is off), or a plain wish through the environment.
     if (qEnvironmentVariableIsSet("FLUIDCAMERA_REDUCE_MOTION"))
         return true;
+#ifdef Q_OS_WIN
+    // Settings > Accessibility > Visual effects > Animation effects.
+    BOOL on = TRUE;
+    return SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &on, 0) && !on;
+#else
     QFile f(QStandardPaths::locate(QStandardPaths::GenericConfigLocation, QStringLiteral("kdeglobals")));
     if (!f.fileName().isEmpty() && f.open(QIODevice::ReadOnly)) {
         for (const auto &l : f.readAll().split('\n'))
@@ -52,6 +61,7 @@ bool Host::calm() const {
                 return l.mid(24).trimmed().toDouble() == 0;
     }
     return false;
+#endif
 }
 void Host::copyText(const QString &t) const { QGuiApplication::clipboard()->setText(t); }
 void Host::copyFile(const QString &path) const {
@@ -65,6 +75,11 @@ void Host::copyFile(const QString &path) const {
 }
 QString Host::home() const { return QDir::homePath(); }
 QString Host::frameFolder() const {
+#ifdef Q_OS_WIN
+    // The tests keep everything in a folder of their own.
+    if (const QString h = qEnvironmentVariable("FLUIDCAMERA_HOME"); !h.isEmpty())
+        return QDir::fromNativeSeparators(h) + QStringLiteral("/d/fluidcamera/frames");
+#endif
     return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/fluidcamera/frames");
 }
 void Host::removeFrame(const QString &path) const {
@@ -103,6 +118,11 @@ int32_t fc_run(int argc, char **argv, const char *version) {
     QCoreApplication::setApplicationName(QStringLiteral("FluidCamera"));
     QCoreApplication::setApplicationVersion(QString::fromUtf8(version));
     QGuiApplication::setDesktopFileName(QStringLiteral("io.github.lin8x.fluidcamera"));
+#ifdef Q_OS_WIN
+    // Every Windows has this one; without a graphics card the processor draws.
+    QQuickWindow::setGraphicsApi(QSGRendererInterface::Direct3D11);
+    QGuiApplication app(argc, argv);
+#else
     // One thread less, and the picture is drawn as soon as it is ready.
     QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
     QGuiApplication app(argc, argv);
@@ -111,6 +131,7 @@ int32_t fc_run(int argc, char **argv, const char *version) {
         if (!gl.create())
             QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
     }
+#endif
     app.setWindowIcon(QIcon::fromTheme(QStringLiteral("io.github.lin8x.fluidcamera"), QIcon(QStringLiteral(":/fc/logo.svg"))));
     QFontDatabase::addApplicationFont(QStringLiteral(":/fc/icons.ttf"));
     qmlRegisterType<VideoView>("FluidCamera.Native", 1, 0, "VideoView");
@@ -122,15 +143,7 @@ int32_t fc_run(int argc, char **argv, const char *version) {
     engine.load(QUrl(QStringLiteral("qrc:/qt/qml/FluidCamera/qml/Main.qml")));
 #ifdef FC_TESTING
     // Tests send lines of JavaScript, run in the window's own scope; the answer goes to standard output.
-    QSocketNotifier in(0, QSocketNotifier::Read);
-    QObject::connect(&in, &QSocketNotifier::activated, &app, [&] {
-        static char line[65536];
-        const int n = fc_test_line(line, sizeof line);
-        if (n < 0) {
-            in.setEnabled(false);
-            QCoreApplication::quit();
-            return;
-        }
+    const auto answer = [&](const char *line, int n) {
         auto *win = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
         QString code = QString::fromUtf8(line, n).trimmed(), out;
         if (code.startsWith(QLatin1String("shot "))) {
@@ -159,9 +172,27 @@ int32_t fc_run(int argc, char **argv, const char *version) {
             const QVariant v = e.evaluate(&undefined);
             out = e.hasError() ? QStringLiteral("error: ") + e.error().toString() : v.toString();
         }
-        printf("> %s\n", qPrintable(out.replace(QLatin1Char('\n'), QLatin1Char(' '))));
+        printf("> %s\n", out.replace(QLatin1Char('\n'), QLatin1Char(' ')).toUtf8().constData());
         fflush(stdout);
+    };
+    static char line[65536];
+#ifdef Q_OS_WIN
+    // Windows can't tell when a pipe has something to read, so a thread waits for it.
+    std::thread([&] {
+        for (int n; (n = fc_test_line(line, sizeof line)) >= 0;)
+            QMetaObject::invokeMethod(&app, [&] { answer(line, n); }, Qt::BlockingQueuedConnection);
+        QMetaObject::invokeMethod(&app, [] { QCoreApplication::quit(); }, Qt::QueuedConnection);
+    }).detach();
+#else
+    QSocketNotifier in(0, QSocketNotifier::Read);
+    QObject::connect(&in, &QSocketNotifier::activated, &app, [&] {
+        const int n = fc_test_line(line, sizeof line);
+        if (n >= 0)
+            return answer(line, n);
+        in.setEnabled(false);
+        QCoreApplication::quit();
     });
+#endif
 #endif
     return app.exec();
 }

@@ -46,6 +46,8 @@ fn describe(cam: &Camera, q: &Quality) -> String {
     let src = match &cam.source {
         Source::V4l2(p) => format!("v4l2src name=src device={} do-timestamp=true ! {caps}", quote(p)),
         Source::PipeWire(n) => format!("pipewiresrc name=src target-object={} do-timestamp=true ! {caps}", quote(n)),
+        // It gives every picture the time it was taken itself.
+        Source::Mf(p) => format!("mfvideosrc name=src device-path={} ! {caps}", quote(p)),
         Source::Test(s) if s.ends_with(".png") => format!(
             "filesrc location={} ! pngdec ! videoconvert ! videoscale ! video/x-raw,format=I420,width={},height={},pixel-aspect-ratio=1/1 ! imagefreeze is-live=true ! video/x-raw,framerate={}/{}",
             quote(s),
@@ -59,12 +61,15 @@ fn describe(cam: &Camera, q: &Quality) -> String {
     format!("{src} ! videoconvert n-threads=2 ! video/x-raw,format=I420 ! appsink name=out sync=false max-buffers=2 drop=true enable-last-sample=false")
 }
 
+/// Windows' numbers for a camera that another app has, or just took.
+const BUSY: [&str; 3] = ["0xc00d3704", "0xc00d3ea3", "0x80070020"];
+
 /// What a GStreamer error means for the person looking at the window.
 pub fn trouble(e: &gst::glib::Error, debug: &str) -> Trouble {
     let d = debug.to_lowercase();
-    if e.matches(gst::ResourceError::Busy) || d.contains("device or resource busy") || d.contains("is busy") {
+    if e.matches(gst::ResourceError::Busy) || d.contains("device or resource busy") || d.contains("is busy") || BUSY.iter().any(|b| d.contains(b)) {
         Trouble::Busy
-    } else if e.matches(gst::ResourceError::NotAuthorized) || d.contains("permission denied") || d.contains("operation not permitted") {
+    } else if e.matches(gst::ResourceError::NotAuthorized) || d.contains("permission denied") || d.contains("operation not permitted") || d.contains("0x80070005") {
         Trouble::Perm
     } else if e.matches(gst::ResourceError::NotFound) || d.contains("no such device") || d.contains("no such file") || d.contains("target not found") {
         Trouble::None
@@ -160,7 +165,7 @@ mod tests {
     fn a_missing_camera_says_so() {
         gst::init().unwrap();
         let mut cam = test_cameras("Test|x|ball|320x180@30").remove(0);
-        cam.source = Source::V4l2("/dev/video-that-does-not-exist".into());
+        cam.source = if cfg!(windows) { Source::Mf("\\\\?\\usb#not-there".into()) } else { Source::V4l2("/dev/video-that-does-not-exist".into()) };
         let (tx, rx) = mpsc::channel();
         let _c = Capture::start(
             &cam,
@@ -171,7 +176,8 @@ mod tests {
             }),
         )
         .unwrap();
-        assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), Trouble::None);
+        // Windows doesn't say why; the camera list notices what is missing there.
+        assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), if cfg!(windows) { Trouble::Failed } else { Trouble::None });
     }
 
     #[test]

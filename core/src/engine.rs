@@ -12,7 +12,7 @@ use crate::library;
 use crate::lock::{self, Lock, Try};
 use crate::photo::{self, Details};
 use crate::play::{Player, shutter_sound};
-use crate::record::{Mic, Pace, Plan, Recorder, extension};
+use crate::record::{ENCODERS, Mic, Pace, Plan, Recorder, extension};
 use crate::scan::{self, Page, Quad, Style};
 use crate::settings::{Settings, cache_dir, config_dir, data_dir};
 use crate::updates::{self, GitHub, Install, Release};
@@ -241,8 +241,17 @@ impl Engine {
             .ok()?;
         // Looking for cameras takes a moment; the window doesn't wait for it.
         i.work(|i| i.look_for_cameras());
+        // Windows forgets the shortcuts when the program ends.
+        if cfg!(windows)
+            && i.st().set.shortcuts
+            && let Some(d) = i.desk()
+        {
+            d.bind_shortcuts();
+        }
         let i2 = i.clone();
         std::thread::spawn(move || {
+            #[cfg(windows)]
+            updates::tidy();
             i2.push();
             i2.latest();
             i2.auto_check();
@@ -735,7 +744,8 @@ impl Inner {
             details.enhanced = better;
             if !set.strip {
                 details.camera = cam;
-                details.computer = std::fs::read_to_string("/etc/hostname").ok().map(|h| h.trim().to_string());
+                details.computer =
+                    if cfg!(windows) { std::env::var("COMPUTERNAME").ok() } else { std::fs::read_to_string("/etc/hostname").ok().map(|h| h.trim().to_string()) };
             }
             let path = photo::new_path(dir, if background { "BG" } else { "IMG" }, "jpg");
             let art = if background || frame.is_empty() { None } else { (self.art)(&frame, pic.w, pic.h) };
@@ -1082,7 +1092,7 @@ impl Inner {
         if pages.is_empty() {
             bail!("no pages");
         }
-        let clean: String = name.trim().chars().map(|c| if c == '/' || c.is_control() { '-' } else { c }).collect();
+        let clean: String = name.trim().chars().map(|c| if c == '/' || c.is_control() || (cfg!(windows) && "\\:*?\"<>|".contains(c)) { '-' } else { c }).collect();
         let clean = clean.trim_start_matches('.').trim();
         let clean = if clean.is_empty() { "Scan" } else { clean };
         let free = |end: &str| {
@@ -1569,6 +1579,9 @@ impl Inner {
                 if let Some(d) = self.desk() {
                     d.bind_shortcuts();
                 }
+                if cfg!(windows) {
+                    self.change(|s| s.shortcuts = !s.shortcuts);
+                }
             }
             "can" => {
                 return Ok(
@@ -1579,14 +1592,11 @@ impl Inner {
                 let s = self.st();
                 let cams: Vec<String> =
                     s.dev.cameras.iter().map(|c| format!("Camera: {} ({})", c.detail, c.qualities.iter().map(|q| &*q.label).collect::<Vec<_>>().join(", "))).collect();
-                let enc = ["vah264enc", "vah264lpenc", "nvh264enc", "x264enc", "openh264enc", "vp8enc"]
-                    .into_iter()
-                    .filter(|e| gst::ElementFactory::find(e).is_some())
-                    .collect::<Vec<_>>()
-                    .join(", ");
+                let enc = ENCODERS.into_iter().filter(|e| gst::ElementFactory::find(e).is_some()).collect::<Vec<_>>().join(", ");
                 return Ok(json!(format!(
-                    "FluidCamera {} for Linux\n{}\nEncoders: {enc}\n{}\nMicrophones: {}",
+                    "FluidCamera {} for {}\n{}\nEncoders: {enc}\n{}\nMicrophones: {}",
                     self.version,
+                    if cfg!(windows) { "Windows" } else { "Linux" },
                     desktop::about_system(self.how),
                     cams.join("\n"),
                     s.dev.mics.len()

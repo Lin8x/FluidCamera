@@ -193,8 +193,13 @@ pub unsafe extern "C" fn fc_test_line(out: *mut u8, size: i32) -> i32 {
     let mut b = [0u8];
     use std::io::Read;
     // One byte at a time: a buffered reader would swallow lines the notifier then never reports.
-    use std::os::fd::FromRawFd;
-    let mut f = std::mem::ManuallyDrop::new(unsafe { std::fs::File::from_raw_fd(0) });
+    #[cfg(unix)]
+    let mut f = {
+        use std::os::fd::FromRawFd;
+        std::mem::ManuallyDrop::new(unsafe { std::fs::File::from_raw_fd(0) })
+    };
+    #[cfg(windows)]
+    let mut f = std::io::stdin();
     loop {
         match f.read(&mut b) {
             Ok(1) if b[0] == b'\n' => break,

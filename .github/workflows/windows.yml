@@ -1,17 +1,17 @@
-# The Windows app: lint, tests and packages. Started by hand while the app is being ported.
+# The Windows app: lint, tests, and packages that are installed and tried, on every push to main that touches it.
+# release.yml builds the signed packages for a release.
 name: Windows
 on:
+  push:
+    branches: [main]
+    paths: [core/**, linux/**, packaging/windows/**, scripts/windows.ps1, Cargo.*, .github/workflows/windows.yml]
   workflow_dispatch:
-    inputs:
-      patch:
-        description: "Changes to try on top of main without committing them: git diff --binary | xz | base64 -w0"
-        default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  group: windows-${{ github.ref }}-${{ github.event_name }}
+  group: windows-${{ github.ref }}
   cancel-in-progress: true
 
 defaults:
@@ -28,11 +28,6 @@ jobs:
     env: { CARGO_TERM_COLOR: never }
     steps:
       - uses: actions/checkout@v7
-      - name: Changes to try
-        if: inputs.patch
-        shell: bash
-        env: { PATCH: "${{ inputs.patch }}" }
-        run: printf '%s' "$PATCH" | base64 -d | xz -d | git apply --binary --whitespace=nowarn && git status --short
       - name: Newest stable Rust
         run: rustup update stable --no-self-update; rustup default stable; rustup component add clippy
       - uses: actions/cache/restore@v5

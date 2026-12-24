@@ -46,6 +46,10 @@ function Try-App($exe, $name) {
   $parts = & $exe --check 2>$null | Out-String; Write-Host $parts.Trim(); if ($parts -notmatch 'ok    photos' -or $parts -match 'FAIL') { Fail 'some parts do not work' }
   $p = Open-App $exe
   Start-Sleep 4; Shoot $name
+  # The made-up camera shows coloured bars, so a line across the window has many colours.
+  $i = [Drawing.Bitmap]::new("$Shots\$name.png"); $y = [int]($i.Height * 0.4)
+  $colours = (0..($i.Width / 10 - 1) | ForEach-Object { $i.GetPixel($_ * 10, $y).ToArgb() } | Group-Object | Where-Object Count -GE 4).Count; $i.Dispose()
+  if ($colours -lt 6) { Fail "the picture has only $colours colours" }
   & $exe --photo; $photo = Wait-For 'photo' { Get-ChildItem "$env:FLUIDCAMERA_HOME\Pictures\FluidCamera\*.jpg" -ErrorAction Ignore }
   & $exe --bg-video; Start-Sleep 5; Shoot "$name-background"; $p.Refresh()
   Write-Host ('  {0:n0} MB while recording' -f ($p.PrivateMemorySize64 / 1MB))

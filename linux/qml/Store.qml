@@ -8,6 +8,9 @@ QtObject {
     id: store
     property string version
     property string install
+    readonly property bool windows: Qt.platform.os === "windows"
+    // Windows writes folders with the other slash.
+    function slashes(path) { return windows && path ? path.replace(/\\/g, "/") : path }
     property var official: null
     property var cameras: []
     property var mics: []
@@ -91,6 +94,7 @@ QtObject {
     }
     function tidy(path) {
         const home = Host.home
+        path = slashes(path)
         return path && path.startsWith(home + "/") ? path.slice(home.length + 1) : path || ""
     }
 

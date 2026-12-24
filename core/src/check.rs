@@ -78,7 +78,10 @@ pub fn run() -> bool {
             println!("FAIL  {what}: {e:#}");
         }
     };
+    #[cfg(not(windows))]
     let parts = ["v4l2src", "jpegdec", "pulsesrc", "pulsesink", "autoaudiosink", "level", "imagefreeze", "splitmuxsink", "oggdemux", "vorbisdec"];
+    #[cfg(windows)]
+    let parts = ["mfvideosrc", "jpegdec", "wasapi2src", "wasapi2sink", "autoaudiosink", "level", "imagefreeze", "splitmuxsink", "avdec_h264", "avdec_aac", "opusdec"];
     let gone: Vec<&str> = parts.into_iter().filter(|p| gst::ElementFactory::find(p).is_none()).collect();
     say("parts", if gone.is_empty() { Ok(format!("all {}", parts.len())) } else { Err(anyhow!("missing: {}", gone.join(", "))) });
     say("video encoder", Ok(best_encoder((640, 360), 30).into()));

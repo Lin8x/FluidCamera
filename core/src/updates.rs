@@ -20,6 +20,10 @@ pub enum Install {
     Deb,
     AppImage,
     Tarball,
+    /// The Windows installer.
+    Setup,
+    /// The unpacked Windows .zip.
+    Zip,
     Flatpak,
     Snap,
     /// Another package manager owns the files.
@@ -29,6 +33,20 @@ pub enum Install {
 }
 
 impl Install {
+    #[cfg(windows)]
+    pub fn detect() -> Self {
+        let exe = std::env::current_exe().unwrap_or_default();
+        if exe.to_string_lossy().to_lowercase().contains("\\scoop\\apps\\") {
+            Self::Package
+        } else if !exe.with_file_name("fluidcamera-bundle").is_file() {
+            Self::Dev
+        } else if exe.with_file_name("unins000.exe").is_file() {
+            Self::Setup
+        } else {
+            Self::Zip
+        }
+    }
+    #[cfg(not(windows))]
     pub fn detect() -> Self {
         let exe = std::env::current_exe().unwrap_or_default();
         if Path::new("/.flatpak-info").exists() {
@@ -47,6 +65,12 @@ impl Install {
     }
     /// The release file for this kind of copy, if FluidCamera updates itself here.
     pub fn asset(self) -> Option<String> {
+        // Computers with an ARM processor run this one too.
+        match self {
+            Self::Setup => return Some("FluidCamera-Windows-x64.exe".into()),
+            Self::Zip => return Some("FluidCamera-Windows-x64.zip".into()),
+            _ => {}
+        }
         let arch = match std::env::consts::ARCH {
             "x86_64" => "amd64",
             "aarch64" => "arm64",
@@ -243,9 +267,122 @@ pub fn install(how: Install, file: &Path) -> Result<()> {
             Ok(())
         }
         Install::AppImage => replace_file(&appimage().context("the AppImage is gone")?, file),
+        #[cfg(windows)]
+        Install::Setup | Install::Zip => on_windows::prepare(how, file),
         Install::Tarball => replace_tree(&tarball_root(&std::env::current_exe()?).context("the folder is gone")?, file),
         _ => bail!("this copy is updated by its package manager"),
     }
+}
+
+#[cfg(windows)]
+pub use on_windows::{finish, tidy};
+
+/// Windows doesn't let a running program's files be replaced, so an update is made ready here and put in place
+/// when the window has closed.
+#[cfg(windows)]
+mod on_windows {
+    use super::*;
+    use crate::settings::cache_dir;
+    use std::os::windows::process::CommandExt;
+    use std::process::Command;
+    use std::sync::Mutex;
+
+    const NO_WINDOW: u32 = 0x0800_0000;
+    static READY: Mutex<Option<(Install, PathBuf)>> = Mutex::new(None);
+
+    fn root() -> Result<PathBuf> {
+        Ok(std::env::current_exe()?.parent().context("no folder")?.to_path_buf())
+    }
+
+    pub fn prepare(how: Install, file: &Path) -> Result<()> {
+        let ready = if how == Install::Setup {
+            let dir = cache_dir().join("ready");
+            std::fs::create_dir_all(&dir)?;
+            let to = dir.join("FluidCamera-Setup.exe");
+            std::fs::rename(file, &to)?;
+            to
+        } else {
+            let new = root()?.join("new");
+            let _ = std::fs::remove_dir_all(&new);
+            std::fs::create_dir(&new).context("this folder can't be written to")?;
+            // Windows' own unpacker, by its full path so that no other program of that name can step in.
+            let tar = PathBuf::from(std::env::var_os("SystemRoot").context("no system folder")?).join("System32").join("tar.exe");
+            let ok = Command::new(tar).arg("-xf").arg(file).arg("-C").arg(&new).arg("--strip-components=1").creation_flags(NO_WINDOW).status()?;
+            if !ok.success() || !new.join("FluidCamera.exe").is_file() || !new.join("fluidcamera-bundle").is_file() {
+                let _ = std::fs::remove_dir_all(&new);
+                bail!("the download couldn't be unpacked");
+            }
+            new
+        };
+        *READY.lock().unwrap() = Some((how, ready));
+        Ok(())
+    }
+
+    /// The last thing the program does. The installer waits for the program to end by itself.
+    pub fn finish() {
+        let r = match READY.lock().unwrap().take() {
+            Some((Install::Setup, f)) => Command::new(f).args(["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]).spawn().map(drop).map_err(Into::into),
+            Some((_, new)) => root().and_then(|r| swap(&r, &new, &r.join("old"))),
+            None => Ok(()),
+        };
+        if let Err(e) = r {
+            eprintln!("update: {e:#}");
+        }
+    }
+
+    /// Removes what the last update left behind.
+    pub fn tidy() {
+        let _ = std::fs::remove_dir_all(cache_dir().join("ready"));
+        if Install::detect() == Install::Zip
+            && let Ok(r) = root()
+        {
+            let _ = std::fs::remove_dir_all(r.join("old"));
+            let _ = std::fs::remove_dir_all(r.join("new"));
+        }
+    }
+}
+
+/// Moves the files of `new` into `root`, and the ones they replace into `old`. Puts everything back if one can't
+/// be moved. Files that are in use can be moved, but folders that hold them can't, so this goes file by file.
+#[cfg(any(windows, test))]
+fn swap(root: &Path, new: &Path, old: &Path) -> Result<()> {
+    fn files(d: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
+        for e in std::fs::read_dir(d)? {
+            let e = e?;
+            if e.file_type()?.is_dir() { files(&e.path(), out)? } else { out.push(e.path()) }
+        }
+        Ok(())
+    }
+    let _ = std::fs::remove_dir_all(old);
+    let (mut away, mut here) = (vec![], vec![]);
+    files(new, &mut here)?;
+    for e in std::fs::read_dir(new)? {
+        // A whole folder of ours goes, so that no library of the old version stays among the new ones.
+        // Anything else the person keeps next to the program isn't touched.
+        let was = root.join(e?.file_name());
+        if was.is_dir() {
+            files(&was, &mut away)?;
+        } else if was.exists() {
+            away.push(was);
+        }
+    }
+    let moves: Vec<(PathBuf, PathBuf)> = away
+        .into_iter()
+        .map(|f| (old.join(f.strip_prefix(root).unwrap_or(&f)), f))
+        .map(|(to, f)| (f, to))
+        .chain(here.into_iter().map(|f| (f.clone(), root.join(f.strip_prefix(new).unwrap_or(&f)))))
+        .collect();
+    for (n, (from, to)) in moves.iter().enumerate() {
+        let r = std::fs::create_dir_all(to.parent().unwrap_or(root)).and_then(|()| std::fs::rename(from, to));
+        if let Err(e) = r {
+            for (from, to) in moves[..n].iter().rev() {
+                let _ = std::fs::rename(to, from);
+            }
+            return Err(e).with_context(|| format!("can't replace {}", to.display()));
+        }
+    }
+    let _ = std::fs::remove_dir_all(new);
+    Ok(())
 }
 
 /// Puts `new` where `old` is, in one step, and keeps `old` if anything goes wrong.
@@ -255,7 +392,7 @@ fn replace_file(old: &Path, new: &Path) -> Result<()> {
         std::fs::copy(new, &tmp)?;
         #[cfg(unix)]
         std::fs::set_permissions(&tmp, std::os::unix::fs::PermissionsExt::from_mode(0o755))?;
-        std::fs::File::open(&tmp)?.sync_all()?;
+        std::fs::File::options().write(true).open(&tmp)?.sync_all()?;
         std::fs::rename(&tmp, old)?;
         Ok(())
     })();
@@ -290,7 +427,8 @@ fn replace_tree(root: &Path, tar: &Path) -> Result<()> {
 pub fn official() -> bool {
     let check = || -> Option<bool> {
         let exe = std::env::current_exe().ok()?;
-        let sig = std::fs::read_to_string(exe.parent()?.parent()?.join("share/fluidcamera/fluidcamera.asc")).ok()?;
+        let sig = if cfg!(windows) { exe.with_file_name("fluidcamera.asc") } else { exe.parent()?.parent()?.join("share/fluidcamera/fluidcamera.asc") };
+        let sig = std::fs::read_to_string(sig).ok()?;
         Some(signed_by_us(&std::fs::read(&exe).ok()?, &sig).is_ok())
     };
     check().unwrap_or(false)
@@ -335,6 +473,36 @@ mod tests {
         assert_eq!(pick(&j, "0.6.0", true, DEB).unwrap().version, "0.7.0-beta.1");
         assert_eq!(pick(&j, "0.9.0", true, DEB), None);
         assert_eq!(pick(&release("v9/../../evil", false, &ALL), "0.6.0", false, DEB), None);
+    }
+
+    #[test]
+    fn swapping_replaces_our_files_and_nothing_else() {
+        let d = tempfile::tempdir().unwrap();
+        let (root, new, old) = (d.path().to_path_buf(), d.path().join("new"), d.path().join("old"));
+        let put = |p: PathBuf, t: &str| {
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, t).unwrap();
+        };
+        put(root.join("app.exe"), "1");
+        put(root.join("lib/gst/gone.dll"), "1");
+        put(root.join("lib/gst/kept.dll"), "1");
+        put(root.join("mine.txt"), "mine");
+        put(new.join("app.exe"), "2");
+        put(new.join("lib/gst/kept.dll"), "2");
+        put(new.join("lib/gst/added.dll"), "2");
+        swap(&root, &new, &old).unwrap();
+        let read = |p: &str| std::fs::read_to_string(root.join(p)).unwrap_or_default();
+        assert_eq!([read("app.exe"), read("lib/gst/kept.dll"), read("lib/gst/added.dll"), read("mine.txt")], ["2", "2", "2", "mine"]);
+        assert!(!root.join("lib/gst/gone.dll").exists() && old.join("lib/gst/gone.dll").exists() && !new.exists());
+
+        // A folder where a file has to go: nothing may change.
+        put(new.join("app.exe"), "3");
+        put(new.join("mine"), "3");
+        put(root.join("mine/in the way.txt"), "x");
+        std::fs::remove_dir_all(&old).unwrap();
+        std::fs::write(&old, "a file, so nothing can be moved into it").unwrap();
+        assert!(swap(&root, &new, &old).is_err());
+        assert_eq!([read("app.exe"), read("mine/in the way.txt")], ["2", "x"]);
     }
 
     #[test]

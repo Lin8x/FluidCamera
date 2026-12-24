@@ -29,7 +29,7 @@ Column {
                 FrameArt { anchors.fill: v; frame: t.modelData[0] }
                 Text { text: t.label; color: "#e6eeed"; font.pixelSize: 13; x: 6; y: v.y + v.height + 4 }
                 RoundButton {
-                    visible: t.modelData[0].startsWith("/")
+                    visible: f.own.includes(t.modelData[0])
                     icon: "delete"; iconSize: 18; label: qsTr("Delete %1").arg(t.label)
                     width: 28; height: 28
                     anchors { right: parent.right; bottom: parent.bottom }

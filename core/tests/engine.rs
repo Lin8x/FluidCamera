@@ -53,9 +53,15 @@ fn a_day_with_the_camera() {
     std::fs::write(&free, "50000000000").unwrap();
     // SAFETY: nothing else runs yet.
     unsafe {
-        for (k, v) in
-            [("HOME", ""), ("XDG_CONFIG_HOME", "c"), ("XDG_DATA_HOME", "d"), ("XDG_CACHE_HOME", "k"), ("XDG_RUNTIME_DIR", "r"), ("FLUIDCAMERA_TEST_FREE", "free")]
-        {
+        for (k, v) in [
+            ("HOME", ""),
+            ("FLUIDCAMERA_HOME", ""),
+            ("XDG_CONFIG_HOME", "c"),
+            ("XDG_DATA_HOME", "d"),
+            ("XDG_CACHE_HOME", "k"),
+            ("XDG_RUNTIME_DIR", "r"),
+            ("FLUIDCAMERA_TEST_FREE", "free"),
+        ] {
             std::env::set_var(k, home.path().join(v));
         }
         std::env::set_var("FLUIDCAMERA_NO_DESKTOP", "1");
@@ -218,7 +224,11 @@ fn a_day_with_the_camera() {
         assert_eq!(Path::new(p.as_str().unwrap()).parent().unwrap(), photos, "a name can't leave the folder");
     }
     assert_eq!(of(&a.call("captures", json!(null)), "scan").len(), 2);
-    let left: Vec<_> = files(&home.path().join("r")).into_iter().filter(|f| !f.ends_with("pulse")).collect();
+    let left: Vec<_> = if cfg!(windows) {
+        files(&home.path().join("d/fluidcamera/cache")).into_iter().filter(|f| f.to_string_lossy().contains("fluidcamera-")).collect()
+    } else {
+        files(&home.path().join("r")).into_iter().filter(|f| !f.ends_with("pulse")).collect()
+    };
     assert!(left.is_empty(), "a page is left behind: {left:?}");
 
     // Playing the video that was recorded.

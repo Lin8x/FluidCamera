@@ -74,7 +74,7 @@ Rectangle {
         id: general
         Column {
             Choose { key: "openWith"; label: qsTr("When FluidCamera opens"); options: [["photo", qsTr("Photo camera")], ["last", qsTr("Last used mode")]] }
-            Set { key: "sound"; label: qsTr("Shutter sound"); sub: qsTr("Uses your desktop’s notification volume") }
+            Set { key: "sound"; label: qsTr("Shutter sound"); sub: Store.windows ? qsTr("Uses the volume of Windows’ own sounds") : qsTr("Uses your desktop’s notification volume") }
             Set { key: "mirror"; label: qsTr("Mirror the preview"); sub: qsTr("Saved photos are never mirrored") }
             Row1 { label: qsTr("Language"); sub: qsTr("More languages are welcome"); Label { text: "English"; color: Theme.mut } }
         }
@@ -131,13 +131,13 @@ Rectangle {
     Component {
         id: keys
         Column {
-            Label { width: parent.width; text: qsTr("These work while another app is in front. Your desktop asks before it allows them."); size: 15; bottomPadding: 8 }
+            Label { width: parent.width; text: Store.windows ? qsTr("These work while another app is in front.") : qsTr("These work while another app is in front. Your desktop asks before it allows them."); size: 15; bottomPadding: 8 }
             Repeater {
                 model: [["photo", qsTr("Take photo")], ["bg-video", qsTr("Start or stop background video")], ["bg-photos", qsTr("Start or stop background photos")], ["mini", qsTr("Show or hide the mini preview")]]
                 Row1 { required property var modelData; label: modelData[1]; Label { text: Store.keys[modelData[0]] || qsTr("Not set"); color: Theme.mut } }
             }
             Item { width: 1; height: 12 }
-            Btn { label: Object.keys(Store.keys).length ? qsTr("Change the keys") : qsTr("Turn on"); onTapped: Store.call("shortcuts") }
+            Btn { label: Object.keys(Store.keys).length ? (Store.windows ? qsTr("Turn off") : qsTr("Change the keys")) : qsTr("Turn on"); onTapped: Store.call("shortcuts") }
         }
     }
     Component {
@@ -146,19 +146,19 @@ Rectangle {
             readonly property var u: Store.update || {}
             readonly property string checked: c.lastCheck ? qsTr("last checked %1").arg(Store.when(c.lastCheck * 1000)) : qsTr("not checked yet")
             Row1 {
-                label: qsTr("FluidCamera %1 for Linux").arg(Store.version)
+                label: (Store.windows ? qsTr("FluidCamera %1 for Windows") : qsTr("FluidCamera %1 for Linux")).arg(Store.version)
                 sub: (Store.official ? qsTr("Matches the official FluidCamera key") : qsTr("Not an official build: it isn’t signed with the FluidCamera key")) + (Store.can.update ? " · " + parent.checked : "")
                 Btn { visible: parent.parent.parent.u.status === "found" || parent.parent.parent.u.status === "failed"; label: qsTr("Update to %1").arg(parent.parent.parent.u.version || ""); onTapped: s.dialog("update") }
             }
             Row1 {
                 visible: Store.can.update
                 label: qsTr("Updates")
-                sub: ({ checking: qsTr("Checking…"), newest: qsTr("This is the newest version"), offline: qsTr("Couldn’t reach GitHub. Try again later"), found: qsTr("%1 is available").arg(parent.u.version), getting: qsTr("Downloading %1").arg(parent.u.version), installing: qsTr("Installing %1").arg(parent.u.version), done: qsTr("%1 is installed. It opens next time").arg(parent.u.version), failed: qsTr("The update didn’t work: %1").arg(parent.u.text) })[parent.u.status] || ""
+                sub: ({ checking: qsTr("Checking…"), newest: qsTr("This is the newest version"), offline: qsTr("Couldn’t reach GitHub. Try again later"), found: qsTr("%1 is available").arg(parent.u.version), getting: qsTr("Downloading %1").arg(parent.u.version), installing: qsTr("Installing %1").arg(parent.u.version), done: (Store.windows ? qsTr("%1 is ready. It installs when you close FluidCamera") : qsTr("%1 is installed. It opens next time")).arg(parent.u.version), failed: qsTr("The update didn’t work: %1").arg(parent.u.text) })[parent.u.status] || ""
                 Btn { quiet: true; enabled: !["checking", "getting", "installing"].includes(parent.parent.parent.u.status); label: qsTr("Check for updates"); onTapped: Store.call("check-updates") }
             }
             Set { visible: Store.can.update; key: "check"; label: qsTr("Check automatically"); sub: qsTr("Checks GitHub once a day when you open FluidCamera") }
             Choose { visible: Store.can.update; key: "beta"; label: qsTr("Update channel"); options: [[false, qsTr("Stable")], [true, qsTr("Beta")]] }
-            Row1 { label: qsTr("Installed from"); sub: ({ deb: qsTr("The .deb package"), appimage: qsTr("The AppImage"), tarball: qsTr("The .tar.gz download"), flatpak: qsTr("Flatpak, which updates it"), snap: qsTr("Snap, which updates it"), "package": qsTr("Your system’s packages, which update it"), dev: qsTr("Built from source") })[Store.install] || "" }
+            Row1 { label: qsTr("Installed from"); sub: ({ deb: qsTr("The .deb package"), appimage: qsTr("The AppImage"), tarball: qsTr("The .tar.gz download"), setup: qsTr("The Windows installer"), zip: qsTr("The .zip download"), flatpak: qsTr("Flatpak, which updates it"), snap: qsTr("Snap, which updates it"), "package": qsTr("Your system’s packages, which update it"), dev: qsTr("Built from source") })[Store.install] || "" }
             Row1 { label: qsTr("Source code"); sub: "github.com/Lin8x/FluidCamera · Apache-2.0"; Btn { quiet: true; label: qsTr("Open"); Accessible.name: qsTr("Open the source code page"); onTapped: Store.call("open", "https://github.com/Lin8x/FluidCamera") } }
             Row1 { label: qsTr("Diagnostics"); sub: qsTr("Version and camera support only, no personal data"); Btn { quiet: true; label: qsTr("Copy"); Accessible.name: qsTr("Copy diagnostics"); onTapped: { Host.copyText(Store.call("diagnostics")); s.say(qsTr("Diagnostics copied")) } } }
         }

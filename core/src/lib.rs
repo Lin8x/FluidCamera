@@ -5,6 +5,9 @@ pub mod check;
 pub mod controls;
 #[cfg(target_os = "linux")]
 pub mod desktop;
+#[cfg(windows)]
+#[path = "windows.rs"]
+pub mod desktop;
 pub mod devices;
 pub mod engine;
 pub mod frame;

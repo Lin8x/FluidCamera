@@ -302,6 +302,6 @@ mod tests {
         write_whole(&p, b"x").unwrap();
         assert_eq!(std::fs::read(&p).unwrap(), b"x");
         assert_eq!(std::fs::read_dir(p.parent().unwrap()).unwrap().count(), 1);
-        assert!(write_whole(Path::new("/proc/nope/x.jpg"), b"x").is_err());
+        assert!(write_whole(&p.join("x.jpg"), b"x").is_err(), "a file is not a folder");
     }
 }

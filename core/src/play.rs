@@ -81,7 +81,11 @@ impl Drop for Player {
     }
 }
 
+#[cfg(windows)]
+pub use crate::desktop::click as shutter_sound;
+
 /// The desktop's own shutter sound, at the notification volume. Silent if the desktop has none.
+#[cfg(not(windows))]
 pub fn shutter_sound() {
     let dirs = std::env::var("XDG_DATA_DIRS").unwrap_or_else(|_| "/usr/local/share:/usr/share".into());
     let Some(f) = dirs.split(':').map(|d| Path::new(d).join("sounds/freedesktop/stereo/camera-shutter.oga")).find(|f| f.is_file()) else { return };

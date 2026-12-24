@@ -200,13 +200,17 @@ pub fn publish(s: &Settings, p: &Path) -> Result<PathBuf> {
 }
 
 /// Free space where `p` is (or will be), in bytes.
-#[cfg(unix)]
 pub fn free_space(p: &Path) -> u64 {
     if let Some(v) = std::env::var("FLUIDCAMERA_TEST_FREE").ok().and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| t.trim().parse().ok()) {
         return v;
     }
+    free_on(p.ancestors().find(|a| a.exists()).unwrap_or(Path::new("/")))
+}
+#[cfg(windows)]
+use crate::desktop::free_space as free_on;
+#[cfg(unix)]
+fn free_on(real: &Path) -> u64 {
     use std::os::unix::ffi::OsStrExt;
-    let real = p.ancestors().find(|a| a.exists()).unwrap_or(Path::new("/"));
     let Ok(c) = std::ffi::CString::new(real.as_os_str().as_bytes()) else { return u64::MAX };
     // SAFETY: `c` is a valid string and `s` is written by the call before it is read.
     unsafe {

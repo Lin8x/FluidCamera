@@ -48,11 +48,11 @@ Rectangle {
         if (!item) return
         const i = list.findIndex(c => c.path === path), next = list[i + 1] || list[i - 1]
         const r = Store.call("trash", [path])
-        if (r && r.error) return say(qsTr("Couldn’t move it to the trash"))
+        if (r && r.error) return say(Store.windows ? qsTr("Couldn’t move it to the Recycle Bin") : qsTr("Couldn’t move it to the trash"))
         if (next && shape.two) path = next.path
         else open = false
         Store.refresh()
-        say(qsTr("Moved to the trash"))
+        say(Store.windows ? qsTr("Moved to the Recycle Bin") : qsTr("Moved to the trash"))
     }
     function move(paths) {
         const r = Store.call("move", paths)
@@ -253,7 +253,7 @@ Rectangle {
                     g.item.pdf ? ["open", "open_in_new", qsTr("Open")] : ["edit", "edit", qsTr("Edit")],
                     ["copy", "content_copy", qsTr("Copy")],
                     ["folder", "folder_open", qsTr("Folder")],
-                    ["trash", "delete", qsTr("Trash")]
+                    ["trash", "delete", Store.windows ? qsTr("Delete") : qsTr("Trash")]
                 ]
                 Tap {
                     required property var modelData
@@ -290,7 +290,7 @@ Rectangle {
             model: !g.item ? [] : [
                 [qsTr("Name"), g.item.name],
                 [qsTr("Taken"), Store.when(g.item.time)],
-                [qsTr("Saved in"), Store.tidy(g.item.path.slice(0, g.item.path.lastIndexOf("/")))],
+                [qsTr("Saved in"), Store.tidy(g.item.path.slice(0, Store.slashes(g.item.path).lastIndexOf("/")))],
                 ...(g.item.length ? [[qsTr("Length"), Store.duration(Math.round(g.item.length))]] : []),
                 [qsTr("Location"), qsTr("Not saved")]
             ]

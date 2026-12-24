@@ -1,4 +1,6 @@
-//! FluidCamera for Linux.
+//! FluidCamera for Linux and Windows.
+// No terminal window next to the real one. The tests talk to the program through its terminal.
+#![cfg_attr(all(windows, not(feature = "testing")), windows_subsystem = "windows")]
 mod bridge;
 
 use fluidcamera_core::engine::Engine;
@@ -18,6 +20,7 @@ If FluidCamera is already open, it does what you ask in that window.";
 
 const GST: [&str; 3] = ["GST_PLUGIN_SYSTEM_PATH_1_0", "GST_PLUGIN_SCANNER_1_0", "GST_REGISTRY_1_0"];
 
+#[cfg(not(windows))]
 /// The AppImage and the tarball carry GStreamer's plugins in ../lib.
 fn use_bundled_plugins() -> bool {
     let Some(root) = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.parent()?.to_path_buf())) else { return false };
@@ -32,7 +35,31 @@ fn use_bundled_plugins() -> bool {
     true
 }
 
+/// On Windows everything lies next to the program. Plugins are read in this process the first time, since the
+/// separate program for that would open a terminal window.
+#[cfg(windows)]
+fn use_bundled_plugins() -> bool {
+    let Some(root) = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.to_path_buf())) else { return false };
+    if !root.join("fluidcamera-bundle").is_file() {
+        return false;
+    }
+    let cache = fluidcamera_core::settings::cache_dir();
+    let _ = std::fs::create_dir_all(&cache);
+    // SAFETY: the first thing the program does; there is only one thread.
+    unsafe {
+        std::env::set_var(GST[0], root.join("lib\\gstreamer-1.0"));
+        std::env::set_var(GST[2], cache.join("gstreamer.bin"));
+        std::env::set_var("GST_REGISTRY_FORK", "no");
+    }
+    true
+}
+
 fn main() {
+    #[cfg(windows)]
+    {
+        fluidcamera_core::desktop::use_terminal();
+        fluidcamera_core::desktop::name_process();
+    }
     let mut command = None;
     for a in std::env::args().skip(1) {
         match a.as_str() {
@@ -81,6 +108,8 @@ fn main() {
     // SAFETY: argv is a null-ended list that lives until the call returns, as C expects.
     let code = unsafe { bridge::fc_run(args.len() as i32, argv.as_mut_ptr(), version.as_ptr()) };
     engine.shutdown();
+    #[cfg(windows)]
+    fluidcamera_core::updates::finish();
     // Skips the teardown of libraries that don't expect to be unloaded; everything of ours is saved and closed.
     std::process::exit(code);
 }

@@ -1,4 +1,5 @@
 #include "frameart.h"
+#include <QtCore/QDir>
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDate>
 #include <QtCore/QFileInfo>
@@ -57,7 +58,7 @@ void FrameArt::draw(QPainter *p, const QString &id, QSizeF s) {
         p->drawText(box.translated(0, 0.5 * v), Qt::AlignLeft | Qt::AlignBottom, text);
         p->setPen(Qt::white);
         p->drawText(box, Qt::AlignLeft | Qt::AlignBottom, text);
-    } else if (id.startsWith(QLatin1Char('/'))) {
+    } else if (QDir::isAbsolutePath(id)) {
         // The person's own PNG, read once.
         static QMutex lock;
         static QString path;
