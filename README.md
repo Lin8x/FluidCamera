@@ -176,7 +176,7 @@ Coming soon. FluidCamera is ready for F-Droid (its metadata is in this repositor
 
 ## Linux
 
-> The Linux version is new and hasn't been released yet. These downloads appear with the next release; until then, [build it](docs/building.md#the-linux-app).
+> New in 0.6.0. The Linux app has been tested with simulated cameras only, not yet with a real webcam. Please [report problems](https://github.com/Lin8x/FluidCamera/issues).
 
 | Download | For |
 |---|---|

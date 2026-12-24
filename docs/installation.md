@@ -56,7 +56,7 @@ Until FluidCamera is in F-Droid, use Obtainium or the direct download.
 
 ## Linux
 
-Not released yet; the files come with the next release. See the [README](../README.md#linux) for which one to pick.
+See the [README](../README.md#linux) for which one to pick.
 
 - **.deb:** `sudo apt install ./FluidCamera-Linux-amd64.deb`. Remove it with `sudo apt remove fluidcamera`.
 - **AppImage:** make it executable (`chmod +x FluidCamera-Linux-amd64.AppImage`) and open it.
