@@ -5,7 +5,7 @@
   "status": "approved",
   "approved": "2026-12-23",
   "approved_version": "0.5.0",
-  "approved_commit": "2de5389",
+  "approved_commit": "ebe11d9",
   "sources": [
     "linux/qml/**",
     "linux/cpp/frameart.cpp"
@@ -20,6 +20,7 @@
     "Built differently from the mockup: no Share button (Linux has no common share menu); loop recording says it keeps half an hour; the permission screen offers Try again, since desktop apps outside a sandbox have no permission prompt; Pro shows only for cameras that offer manual controls.",
     "The mockup was committed in 4e64d67. approved_commit is 2de5389, where the real screens were finished to match it (v2), so later changes to them show up as stale.",
     "v2 (artifact version 1798087172-f3de, 2026-12-24) adds zoom in captures, which Dan asked for on 2026-12-24 together with the release. In the app the zoom buttons are also in Camera controls in short windows, which have no room for them beside the shutter.",
-    "Dan asked for Windows on 2026-12-24. The Windows app is this same window and design, so it has no mockup of its own. Only words differ (taskbar button, notification centre, PC), and Pro and the Wayland and X11 options are left out."
+    "Dan asked for Windows on 2026-12-24. The Windows app is this same window and design, so it has no mockup of its own. Only words differ (taskbar button, notification centre, PC), and Pro and the Wayland and X11 options are left out.",
+    "Dan approved the Windows changes on 2026-12-24 (\"Approve and release v0.7.0\"): Recycle Bin instead of trash, updates that install when the window closes, a Turn off button for the shortcuts, and Windows folder paths. The layout is the same. approved_commit moved from 2de5389 to ebe11d9, where they were made."
   ]
 }
