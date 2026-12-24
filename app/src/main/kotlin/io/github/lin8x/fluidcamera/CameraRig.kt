@@ -539,14 +539,15 @@ class CameraRig(private val context: Context) {
         val (camZ, crop) = Zoom.split(v, info.maxZoom)
         if (!gesture) { zoomGen++; cam.cameraControl.setZoomRatio(camZ) } // a direct zoom cancels a queued gesture one
         else {
-            pendingZoom = camZ
+            // The value and its generation are stored together, so the newest pinch step in a frame is applied even
+            // if a direct zoom or a rebind happened earlier in that frame.
+            pendingZoom = camZ; pendingGen = zoomGen
             if (!zoomPosted) {
                 zoomPosted = true
-                val gen = zoomGen
                 android.view.Choreographer.getInstance().postFrameCallback {
                     zoomPosted = false
-                    // Only for the camera it was meant for: a lens switch or rebind in between drops it.
-                    if (gen == zoomGen) camera?.cameraControl?.setZoomRatio(pendingZoom)
+                    // Only for the camera it was meant for: a lens switch, rebind or direct zoom since then drops it.
+                    if (pendingGen == zoomGen) camera?.cameraControl?.setZoomRatio(pendingZoom)
                 }
             }
         }
@@ -556,6 +557,7 @@ class CameraRig(private val context: Context) {
     private var pendingZoom = 1f
     private var zoomPosted = false
     private var zoomGen = 0
+    private var pendingGen = -1
 
     /** Waits (up to 3 s) until the camera is open, so the first capture doesn't race the camera starting. */
     suspend fun awaitOpen() {
