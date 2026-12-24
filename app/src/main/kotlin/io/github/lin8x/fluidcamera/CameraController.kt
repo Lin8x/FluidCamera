@@ -306,6 +306,9 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     private var bgZoomSave: Job? = null
     private var bgZoomPending: Pair<BgKind, Float>? = null
 
+    /** Forgets a Background zoom that's still waiting (newer defaults were saved). */
+    fun dropBgZoom() { bgZoomSave?.cancel(); bgZoomSave = null; bgZoomPending = null }
+
     /** Saves a Background zoom that's still waiting, right now. */
     fun flushBgZoom() {
         bgZoomSave?.cancel(); bgZoomSave = null
@@ -317,7 +320,7 @@ class CameraController(private val context: Context, private val owner: Lifecycl
 
     /** The background pills changed a default: show the new camera and zoom in the preview. */
     fun bgDefaultsChanged(cameraChanged: Boolean) {
-        flushBgZoom()
+        dropBgZoom() // the new defaults were just saved; an older pinch must not overwrite them
         bgVersion++
         Surfaces.refresh(context)
         if (cameraChanged) rebind() else { val d = prefs.bg(bgKind); rig.setZoom(d.zoom).let { zoom = it; extraCrop = rig.extraCrop } }

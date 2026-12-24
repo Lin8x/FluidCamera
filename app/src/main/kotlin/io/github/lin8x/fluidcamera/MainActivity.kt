@@ -203,7 +203,12 @@ class MainActivity : ComponentActivity() {
         if (!whole || Prefs.get(this).lockBgMode) LockGate(LockArea.BACKGROUND, onBack = ::pop, content = content) else content()
     }
 
-    private fun push(s: Screen) { if (stack.last() != s) stack.add(s) }
+    private fun push(s: Screen) {
+        // Leaving the camera for another screen (Background settings and the rest): a pinch still waiting to save
+        // is saved first, so those screens show and build on the latest zoom.
+        camera.flushBgZoom()
+        if (stack.last() != s) stack.add(s)
+    }
     private fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
 
     private fun startBg(kind: BgKind) {

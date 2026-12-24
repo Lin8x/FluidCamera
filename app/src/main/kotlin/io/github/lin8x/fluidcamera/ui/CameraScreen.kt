@@ -534,8 +534,13 @@ private fun BackgroundPills(c: CameraController, onBgSettings: () -> Unit, modif
     val d = remember(c.bgKind, c.bgVersion) { prefs.bg(c.bgKind) }
     val view = LocalView.current
     fun save(n: io.github.lin8x.fluidcamera.BgDefaults) {
-        prefs.setBg(n); view.tick()
-        c.bgDefaultsChanged(cameraChanged = n.camera != d.camera)
+        // A pinch may still be waiting to save: save it first, and build on the latest zoom (unless this pill
+        // changes the camera, which brings its own zoom).
+        c.flushBgZoom()
+        val fresh = prefs.bg(c.bgKind)
+        val merged = if (n.camera == d.camera) n.copy(zoom = fresh.zoom) else n
+        prefs.setBg(merged); view.tick()
+        c.bgDefaultsChanged(cameraChanged = merged.camera != d.camera)
     }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(stringResource(R.string.bg_hint), color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))

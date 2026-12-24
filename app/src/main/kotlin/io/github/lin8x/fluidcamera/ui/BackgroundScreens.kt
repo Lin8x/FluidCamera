@@ -95,6 +95,7 @@ fun BackgroundSettingsScreen(initial: BgKind, onBack: () -> Unit, onCaptures: ()
     val p = remember { Prefs.get(ctx) }
     var kind by remember { mutableStateOf(initial) }
     var d by remember(kind) { mutableStateOf(p.bg(kind)) }
+    // Edits here are full saves of these defaults; the latest saved values are re-read whenever they change.
     val running by BgState.status.collectAsState()
     fun save(n: BgDefaults) { p.setBg(n); d = n; Surfaces.refresh(ctx) }
     // Changed from the widget, a tile or the camera screen while this is open: show it.

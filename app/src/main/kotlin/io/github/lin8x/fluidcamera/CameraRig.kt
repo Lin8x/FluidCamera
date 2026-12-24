@@ -537,7 +537,7 @@ class CameraRig(private val context: Context) {
         val max = Zoom.dialMax(info.maxZoom, config.video)
         val v = z.coerceIn(info.minZoom, max)
         val (camZ, crop) = Zoom.split(v, info.maxZoom)
-        if (!gesture) cam.cameraControl.setZoomRatio(camZ)
+        if (!gesture) { zoomGen++; cam.cameraControl.setZoomRatio(camZ) } // a direct zoom cancels a queued gesture one
         else {
             pendingZoom = camZ
             if (!zoomPosted) {
