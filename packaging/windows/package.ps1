@@ -26,6 +26,7 @@ $crt = Get-ChildItem "$env:VCToolsRedistDir\x64\Microsoft.VC*.CRT" -Directory | 
 Copy-Item "$crt\*.dll" $tree -Force
 
 Copy-Item "$PSScriptRoot\fluidcamera.png", "$root\LICENSE", "$root\NOTICE" $tree
+Copy-Item -Recurse "$PSScriptRoot\licenses" "$tree\licenses"
 Set-Content "$tree\fluidcamera-bundle" $version
 if ($Signature) { Copy-Item $Signature "$tree\fluidcamera.asc" }
 

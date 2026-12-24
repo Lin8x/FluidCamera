@@ -14,7 +14,7 @@ PLUGINS = """app audioconvert audioparsers audioresample audiotestsrc autodetect
 matroska mediafoundation multifile opus opusparse playback png typefindfunctions videoconvertscale videofilter
 videoparsersbad videotestsrc volume vpx wasapi2""".split()
 # What the Rust crates link to: cargo's name for it, the DLL, and the names the linker is given.
-LINK = [("GLIB_2_0", "glib-2.0"), ("GOBJECT_2_0", "gobject-2.0"), ("GSTREAMER_1_0", "gstreamer-1.0"), ("GSTREAMER_BASE_1_0", "gstbase-1.0"),
+LINK = [("GLIB_2_0", "glib-2.0"), ("GIO_2_0", "gio-2.0"), ("GOBJECT_2_0", "gobject-2.0"), ("GSTREAMER_1_0", "gstreamer-1.0"), ("GSTREAMER_BASE_1_0", "gstbase-1.0"),
         ("GSTREAMER_VIDEO_1_0", "gstvideo-1.0"), ("GSTREAMER_APP_1_0", "gstapp-1.0")]
 
 

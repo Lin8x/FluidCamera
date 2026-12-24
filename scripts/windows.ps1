@@ -3,10 +3,11 @@
 #   scripts\windows.ps1 lint       clippy
 #   scripts\windows.ps1 test       the core's tests and the window's tests; screenshots go to build\shapes
 #   scripts\windows.ps1 build      dist\FluidCamera-Windows-x64.exe and .zip   [-Signature <file>]
+#   scripts\windows.ps1 check      installs, tries and removes what is in dist; screenshots go to build\shapes
 #   scripts\windows.ps1 exe        only the program, target\release\fluidcamera.exe
 # Needs Rust, Qt 6 for MSVC with qtshadertools (its bin folder on the PATH), Python 3, Inno Setup, and a
 # "x64 Native Tools" prompt from Visual Studio's Build Tools.
-param([Parameter(Mandatory)][ValidateSet('setup', 'lint', 'test', 'build', 'exe')][string]$What, [string]$Signature)
+param([Parameter(Mandatory)][ValidateSet('setup', 'lint', 'test', 'build', 'check', 'exe')][string]$What, [string]$Signature)
 $ErrorActionPreference = 'Stop'; $PSNativeCommandUseErrorActionPreference = $true
 Set-Location "$PSScriptRoot\.."
 $gst = "$PWD\target\windows\gst"
@@ -22,6 +23,7 @@ switch ($What) {
     cargo build --locked -p fluidcamera --features testing
     python -W ignore linux\tests\window.py target\debug\fluidcamera.exe build\shapes
   }
+  'check' { packaging\windows\check.ps1 -Dir dist -Shots build\shapes }
   'exe' { cargo build --locked --release -p fluidcamera }
   'build' {
     if (-not $Signature) { cargo build --locked --release -p fluidcamera }
