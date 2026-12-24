@@ -21,7 +21,7 @@ have jq || die "bench.sh needs jq."
 if [[ "$mode" == linux ]]; then
   out=bench/results/linux.json
   step "Building"
-  in_linux 'cargo build --locked -q --release -p fluidcamera --features testing 2>/dev/null; cp "${FC_TARGET:-target}/release/fluidcamera" packaging/linux/out/fluidcamera-bench' || die "the build failed"
+  in_linux 'cargo build --locked -q --release -p fluidcamera --features testing 2>/dev/null && mkdir -p packaging/linux/out && cp "${FC_TARGET:-target}/release/fluidcamera" packaging/linux/out/fluidcamera-bench' || die "the build failed"
   exe="$ROOT/packaging/linux/out/fluidcamera-bench"
   step "Measuring"
   if [[ -n "${DISPLAY:-}" && -z "${CI:-}" ]] && ! ldd "$exe" | grep -q 'not found'; then where="screen"; res="$(python3 linux/tests/bench.py "$exe")"
