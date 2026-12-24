@@ -55,7 +55,7 @@ latest_backup() { ls -t "$BACKUP_DIR"/fluidcamera-signing-*.tar.gpg 2>/dev/null 
 open_backup() {
   local b; b="$(latest_backup)"; [[ -n "$b" ]] || die "No key backup in $BACKUP_DIR. Run ./scripts/keys.sh"
   have_passphrase || die "The signing passphrase is missing: create $PASS_FILE (mode 600)."
-  mkdir -m 700 -p "$WORK/keys"
+  mkdir -p "$WORK/keys"; chmod 700 "$WORK/keys"
   with_passphrase gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 --no-symkey-cache --decrypt "$b" \
     | tar -C "$WORK/keys" -xf - || die "Couldn't open $b with the signing passphrase."
 }
@@ -63,6 +63,7 @@ open_backup() {
 RELEASE_FILES=(FluidCamera.apk FluidCamera-arm64-v8a.apk FluidCamera-armeabi-v7a.apk FluidCamera-x86_64.apk
   FluidCamera-Linux-amd64.deb FluidCamera-Linux-amd64.AppImage FluidCamera-Linux-amd64.tar.gz latest.json SHA256SUMS SHA256SUMS.asc)
 RELEASE_SIGNATURE_FILES=(SHA256SUMS SHA256SUMS.asc)
+for f in "${RELEASE_SIGNATURE_FILES[@]}"; do [[ " ${RELEASE_FILES[*]} " == *" $f "* ]] || die "RELEASE_FILES has no $f."; done; unset f
 
 # ---- Linux ----
 # Rust and Qt work happens in a container (packaging/linux/Dockerfile), so nothing has to be installed and release
@@ -86,4 +87,3 @@ in_linux() { # in_linux <command…>: runs it in the repository, as this user
     -e PATH=/cargo-bin:/usr/lib/qt6/bin:/usr/bin:/bin -e CARGO_TARGET_DIR="/src/$t" -e CARGO_TERM_COLOR=never -e FC_TARGET="/src/$t" \
     -v "$ROOT:/src" -v "$ROOT/$t/passwd:/etc/passwd:ro" -v "$cargo/registry:/tmp/cargo/registry" -v "$cargo/bin:/cargo-bin:ro" -v "$rust:/rustup:ro" -w /src "$img" bash -c "$*"
 }
-LINUX_FILES=(FluidCamera-Linux-amd64.deb FluidCamera-Linux-amd64.AppImage FluidCamera-Linux-amd64.tar.gz)

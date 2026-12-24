@@ -24,7 +24,7 @@ umask 077
 UID_STR="FluidCamera Releases <lin8x.github@gmail.com>"
 EMAIL="lin8x.github@gmail.com"
 ALIAS="fluidcamera"
-mode=make
+mode="make"
 case "${1:-}" in "") ;; --publish) mode=publish ;; --check) mode=check ;; -h|--help) usage; exit 0 ;; *) die "Unknown option $1 (see --help)" ;; esac
 
 if [[ $mode == check ]]; then
