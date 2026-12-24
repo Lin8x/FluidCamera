@@ -50,6 +50,9 @@ jobs:
         run: scripts\windows.ps1 setup
       - name: ${{ matrix.what }}
         run: scripts\windows.ps1 ${{ matrix.what }}
+      - name: The packages install, work and can be removed
+        if: matrix.what == 'build'
+        run: scripts\windows.ps1 check
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && matrix.what != 'lint' }}
         with:
