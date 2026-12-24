@@ -9,6 +9,9 @@
       39.8,
       38.6,
       38.4
+    ],
+    "0.7.0, first run, minutes after the computer restarted (over the limit, release stopped)": [
+      43.2
     ]
   },
   "where": "Android emulator (API 35, x86_64), software graphics; no real phone measured. Traces: the time is mostly spent waiting for the emulator's graphics",
