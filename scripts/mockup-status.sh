@@ -59,7 +59,7 @@ for f in mockups/*/mockup.json; do
     fi
     if [[ "$aver" =~ ([0-9]+)\.([0-9]+)\.[0-9]+ ]]; then
       am="${BASH_REMATCH[1]}"; an="${BASH_REMATCH[2]}"
-      minors="$(for t in "${tags[@]}"; do IFS=. read -r ma mi _ <<<"${t#v}"; (( ma > am || (ma == am && mi > an) )) && echo "$ma.$mi"; done | sort -u | wc -l | tr -d ' ')"
+      minors="$(for t in "${tags[@]}"; do IFS=. read -r ma mi _ <<<"${t#v}"; (( ma > am || (ma == am && mi > an) )) && echo "$ma.$mi" || true; done | sort -u | wc -l | tr -d ' ')"
       (( minors >= max_minors )) && reasons+=("$minors minor releases since $aver")
     fi
     if (( ${#reasons[@]} )); then state=stale; n_stale=$((n_stale + 1)); else state=current; n_current=$((n_current + 1)); fi

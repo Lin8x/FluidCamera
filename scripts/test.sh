@@ -22,7 +22,9 @@ done
 
 if (( linux )); then
   step "Linux: core tests"
-  in_linux 'dbus-run-session -- cargo test --locked --workspace 2>&1 | grep -E "^(error|test result|failures)|panicked|FAILED" -A2; exit "${PIPESTATUS[0]}"' || die "core tests failed"
+  log=target/linux-tests.log; mkdir -p target
+  if in_linux 'dbus-run-session -- cargo test --locked --workspace' >"$log" 2>&1; then grep '^test result: ok. [1-9]' "$log"
+  else tail -80 "$log"; die "core tests failed"; fi
   step "Linux: window tests"
   in_linux 'cargo build --locked -q -p fluidcamera --features testing 2>/dev/null && linux/tests/run.sh linux/tests/window.py "${FC_TARGET:-target}/debug/fluidcamera" build/shapes' || die "window tests failed"
   ok "Linux tests passed"

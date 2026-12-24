@@ -80,8 +80,10 @@ in_linux() { # in_linux <command…>: runs it in the repository, as this user
   local cargo="${CARGO_HOME:-$HOME/.cargo}" rust="${RUSTUP_HOME:-$HOME/.rustup}" t="target/linux-${LINUX_BASE##*:}"
   [[ -x "$cargo/bin/cargo" ]] || die "Rust isn't installed: https://rustup.rs"
   mkdir -p "$t" "$cargo/registry"
+  # D-Bus only starts for a user it can look up.
+  printf 'root:x:0:0:root:/root:/bin/sh\nbuild:x:%s:%s::/tmp/home:/bin/sh\n' "$(id -u)" "$(id -g)" >"$t/passwd"
   docker run --rm --init --shm-size=1g -u "$(id -u):$(id -g)" -e HOME=/tmp/home -e CARGO_HOME=/tmp/cargo -e RUSTUP_HOME=/rustup \
     -e PATH=/cargo-bin:/usr/lib/qt6/bin:/usr/bin:/bin -e CARGO_TARGET_DIR="/src/$t" -e CARGO_TERM_COLOR=never -e FC_TARGET="/src/$t" \
-    -v "$ROOT:/src" -v "$cargo/registry:/tmp/cargo/registry" -v "$cargo/bin:/cargo-bin:ro" -v "$rust:/rustup:ro" -w /src "$img" bash -c "$*"
+    -v "$ROOT:/src" -v "$ROOT/$t/passwd:/etc/passwd:ro" -v "$cargo/registry:/tmp/cargo/registry" -v "$cargo/bin:/cargo-bin:ro" -v "$rust:/rustup:ro" -w /src "$img" bash -c "$*"
 }
 LINUX_FILES=(FluidCamera-Linux-amd64.deb FluidCamera-Linux-amd64.AppImage FluidCamera-Linux-amd64.tar.gz)

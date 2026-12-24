@@ -4,8 +4,8 @@
   "artifact": "https://claude.ai/artifact/PvEpEFVeRat13uHSJE5QSG",
   "status": "approved",
   "approved": "2026-12-23",
-  "approved_version": "v1 (artifact version 1798067439-04fb)",
-  "approved_commit": "4e64d67",
+  "approved_version": "0.5.0",
+  "approved_commit": "940e25a",
   "sources": [
     "linux/qml/**",
     "linux/cpp/frameart.cpp"
@@ -17,6 +17,7 @@
     "Screen light replaces flash and torch. Global shortcuts replace volume keys. Taskbar quick actions replace the widget and tiles.",
     "No tray icon. Closing quits; closing while recording asks first. Background capture runs minimised with a notification and mini preview.",
     "Portrait is left out for now. Slow motion shows only for cameras with 120 fps or more.",
-    "Built differently from the mockup: no Share button (Linux has no common share menu); loop recording says it keeps half an hour; the permission screen offers Try again, since desktop apps outside a sandbox have no permission prompt; Pro shows only for cameras that offer manual controls."
+    "Built differently from the mockup: no Share button (Linux has no common share menu); loop recording says it keeps half an hour; the permission screen offers Try again, since desktop apps outside a sandbox have no permission prompt; Pro shows only for cameras that offer manual controls.",
+    "The mockup was committed in 4e64d67. approved_commit is 940e25a, where the real screens were finished to match it, so later changes to them show up as stale."
   ]
 }
