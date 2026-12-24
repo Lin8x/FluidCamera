@@ -294,10 +294,15 @@ class CameraController(private val context: Context, private val owner: Lifecycl
         zoom = v
         extraCrop = rig.extraCrop
         if (background) {
-            val d = prefs.bg(bgKind)
-            if (d.usesCamera && kotlin.math.abs(d.zoom - v) > 0.001f) { prefs.setBg(d.copy(zoom = v)); bgVersion++ }
+            bgZoomSave?.cancel()
+            bgZoomSave = owner.lifecycleScope.launch {
+                delay(400)
+                val d = prefs.bg(bgKind)
+                if (d.usesCamera && kotlin.math.abs(d.zoom - v) > 0.001f) { prefs.setBg(d.copy(zoom = v)); bgVersion++ }
+            }
         }
     }
+    private var bgZoomSave: Job? = null
 
     /** The background pills changed a default: show the new camera and zoom in the preview. */
     fun bgDefaultsChanged(cameraChanged: Boolean) {

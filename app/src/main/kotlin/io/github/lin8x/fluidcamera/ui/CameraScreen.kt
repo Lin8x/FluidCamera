@@ -106,6 +106,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
@@ -208,10 +209,13 @@ fun CameraScreen(
             top = photoTop + (avail - fh) / 2
         }
         val spec = spring<androidx.compose.ui.unit.Dp>(stiffness = 500f)
-        val aw by animateDpAsState(fw, spec, label = "fw")
-        val ah by animateDpAsState(fh, spec, label = "fh")
-        val at by animateDpAsState(top, spec, label = "ft")
-        Box(Modifier.offset(x = (sw - aw) / 2, y = at).size(aw, ah).clipToBounds()) {
+        // The animated frame size and position are read only in layout and placement, so the frame animating on a
+        // mode switch re-lays-out the frame instead of recomposing the whole camera screen on every animation frame.
+        val awS = animateDpAsState(fw, spec, label = "fw")
+        val ahS = animateDpAsState(fh, spec, label = "fh")
+        val atS = animateDpAsState(top, spec, label = "ft")
+        Box(Modifier.offset { androidx.compose.ui.unit.IntOffset(((sw - awS.value) / 2).roundToPx(), atS.value.roundToPx()) }
+            .fixedAnimatedSize(awS, ahS).clipToBounds()) {
             if (c.hasCameraPermission) Viewfinder(c, bgRunning = bg != null, onBgSettings = { onBgSettings(c.bgKind) })
         }
         // Over the frame only where the frame reaches into the controls (tall video, or any photo on a short screen),
@@ -380,8 +384,7 @@ private fun Viewfinder(c: CameraController, bgRunning: Boolean, onBgSettings: ()
     var lastTap by remember { mutableLongStateOf(0L) }
     var lastTapAt by remember { mutableStateOf(Offset.Zero) }
     // The zoom value, big and clear, while you pinch or double-tap.
-    var hudOn by remember { mutableStateOf(false) }
-    LaunchedEffect(c.zoomHud) { if (c.zoomHud > 0) { hudOn = true; delay(900); hudOn = false } }
+
     var focusAt by remember { mutableLongStateOf(0L) }
     val flash = remember { Animatable(0f) }
     LaunchedEffect(c.shutterTick) { if (c.shutterTick > 0) { flash.snapTo(.85f); flash.animateTo(0f, tween(220)) } }
@@ -479,8 +482,7 @@ private fun Viewfinder(c: CameraController, bgRunning: Boolean, onBgSettings: ()
             Pill(stringResource(notice), Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
         }
         if (c.recording) RecBadge(c.recordStart, Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
-        if (hudOn) Text(Zoom.label(c.zoom), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = .5f)).padding(horizontal = 16.dp, vertical = 6.dp))
+        ZoomHud(c, Modifier.align(Alignment.Center))
         if (!c.dual) FrameChip(c, Modifier.align(Alignment.TopEnd).padding(8.dp))
         if (c.countdown > 0) Text(c.countdown.toString(), color = Color.White, fontSize = 96.sp, fontWeight = FontWeight.Light, modifier = Modifier.align(Alignment.Center))
         if (c.torch && c.info.torchLevels > 1 && !c.background) TorchSlider(c, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
@@ -835,8 +837,8 @@ private fun SidewaysCamera(
     var fw = availW; var fh = availW / r
     if (fh > availH) { fh = availH; fw = availH * r }
     val spec = spring<androidx.compose.ui.unit.Dp>(stiffness = 500f)
-    val aw by animateDpAsState(fw, spec, label = "sfw")
-    val ah by animateDpAsState(fh, spec, label = "sfh")
+    val awS = animateDpAsState(fw, spec, label = "sfw")
+    val ahS = animateDpAsState(fh, spec, label = "sfh")
     Row(Modifier.fillMaxSize()) {
         // Left: every top-bar action, scrolling if the window is short.
         Column(Modifier.width(leftW).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 4.dp),
@@ -851,7 +853,7 @@ private fun SidewaysCamera(
         }
         // Middle: the picture.
         Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(aw, ah).clipToBounds()) {
+            Box(Modifier.fixedAnimatedSize(awS, ahS).clipToBounds()) {
                 if (c.hasCameraPermission) Viewfinder(c, bgRunning = bgRunning, onBgSettings = { onBgSettings(c.bgKind) })
             }
             if (!c.hasCameraPermission) PermissionPanel(onAllowCamera)
@@ -883,3 +885,23 @@ private fun SidewaysCamera(
         }
     }
 }
+
+
+/** The zoom value, big, while pinching or after a double-tap. Its own scope: zoom ticks only redraw this. */
+@Composable
+private fun ZoomHud(c: CameraController, modifier: Modifier) {
+    var on by remember { mutableStateOf(false) }
+    val tick = c.zoomHud
+    LaunchedEffect(tick) { if (tick > 0) { on = true; delay(900); on = false } }
+    if (on) Text(Zoom.label(c.zoom), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold,
+        modifier = modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = .5f)).padding(horizontal = 16.dp, vertical = 6.dp))
+}
+
+
+/** A size taken from animated values at layout time (no recomposition per animation frame). */
+private fun Modifier.fixedAnimatedSize(w: androidx.compose.runtime.State<androidx.compose.ui.unit.Dp>, h: androidx.compose.runtime.State<androidx.compose.ui.unit.Dp>) =
+    this.then(Modifier.layout { m, _ ->
+        val pw = w.value.roundToPx().coerceAtLeast(0); val ph = h.value.roundToPx().coerceAtLeast(0)
+        val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(pw, ph))
+        layout(pw, ph) { p.place(0, 0) }
+    })

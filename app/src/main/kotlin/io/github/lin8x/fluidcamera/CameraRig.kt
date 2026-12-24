@@ -173,9 +173,12 @@ class CameraRig(private val context: Context) {
         provider().hasCamera(if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA)
     }.getOrDefault(false)
 
-    suspend fun extensionAvailable(mode: Int, front: Boolean): Boolean = runCatching {
-        extensionsManager()?.isExtensionAvailable(selector(front), mode) == true
-    }.getOrDefault(false)
+    private val extCache = HashMap<Pair<Int, Boolean>, Boolean>()
+
+    /** Whether the phone offers an extension mode (asked once per mode and lens, then remembered). */
+    suspend fun extensionAvailable(mode: Int, front: Boolean): Boolean = extCache.getOrPut(mode to front) {
+        runCatching { extensionsManager()?.isExtensionAvailable(selector(front), mode) == true }.getOrDefault(false)
+    }
 
     /** True if this phone can run the front and back cameras at once (CameraX concurrent camera). */
     suspend fun dualSupported(): Boolean = runCatching { dualPair() != null }.getOrDefault(false)
@@ -522,10 +525,20 @@ class CameraRig(private val context: Context) {
         val max = Zoom.dialMax(info.maxZoom, config.video)
         val v = z.coerceIn(info.minZoom, max)
         val (camZ, crop) = Zoom.split(v, info.maxZoom)
-        cam.cameraControl.setZoomRatio(camZ)
+        // A pinch sends many events per frame; the camera gets at most one zoom request per display frame.
+        pendingZoom = camZ
+        if (!zoomPosted) {
+            zoomPosted = true
+            android.view.Choreographer.getInstance().postFrameCallback {
+                zoomPosted = false
+                camera?.cameraControl?.setZoomRatio(pendingZoom)
+            }
+        }
         extraCrop = crop; zoom = v
         return v
     }
+    private var pendingZoom = 1f
+    private var zoomPosted = false
 
     /** Waits (up to 3 s) until the camera is open, so the first capture doesn't race the camera starting. */
     suspend fun awaitOpen() {
