@@ -61,10 +61,10 @@ bundle() { # a self-contained tree in $1
   mkdir -p "$d/lib/qt6/plugins" "$d/lib/qt6/qml" "$d/lib/gstreamer-1.0"
   local p
   for p in platforms/libqxcb.so platforms/libqoffscreen.so platforms/libqwayland*.so platformthemes/libqxdgdesktopportal.so imageformats/libqjpeg.so imageformats/libqsvg.so iconengines xcbglintegrations tls/libqopensslbackend.so wayland-shell-integration wayland-graphics-integration-client wayland-decoration-client; do
-    for f in "$qt"/plugins/$p; do [[ -e "$f" ]] && { mkdir -p "$d/lib/qt6/plugins/$(dirname "$p")"; cp -rL "$f" "$d/lib/qt6/plugins/$(dirname "$p")/"; }; done
+    for f in "$qt"/plugins/$p; do [[ -e "$f" ]] && { mkdir -p "$d/lib/qt6/plugins/$(dirname "$p")"; cp -RL "$f" "$d/lib/qt6/plugins/$(dirname "$p")/"; }; done
   done
   for p in QtQml QtQuick/Window QtQuick/Templates QtQuick/Dialogs QtQuick/Shapes QtQuick/Layouts QtQuick/Controls QtCore Qt/labs/folderlistmodel; do
-    [[ -d "$qt/qml/$p" ]] && { mkdir -p "$d/lib/qt6/qml/$(dirname "$p")"; cp -rL "$qt/qml/$p" "$d/lib/qt6/qml/$(dirname "$p")/"; }
+    [[ -d "$qt/qml/$p" ]] && { mkdir -p "$d/lib/qt6/qml/$(dirname "$p")"; cp -RL "$qt/qml/$p" "$d/lib/qt6/qml/$(dirname "$p")/"; }
   done
   # The plain style is all that the file pickers need.
   rm -rf "$d"/lib/qt6/qml/QtQuick/Controls/{Material,Imagine,Universal,Fusion,designer} "$d"/lib/qt6/qml/QtQuick/Dialogs/quickimpl/qml/+{Material,Imagine,Universal,Fusion}
