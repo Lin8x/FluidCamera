@@ -94,6 +94,7 @@ import java.io.File
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onBackground: () -> Unit, onAbout: () -> Unit, onSetLock: (LockArea, LockKind) -> Unit, onUnlock: (LockArea) -> Unit) {
     val ctx = LocalContext.current
+    val res = androidx.compose.ui.platform.LocalResources.current
     val p = remember { Prefs.get(ctx) }
     var tick by remember { mutableIntStateOf(0) } // re-read prefs after a change
     @Suppress("UNUSED_EXPRESSION") tick
@@ -127,7 +128,7 @@ fun SettingsScreen(onBack: () -> Unit, onBackground: () -> Unit, onAbout: () -> 
                 onClick = { if (bgOpen) naming = true else onUnlock(LockArea.BACKGROUND) })
             if (naming) NameDialog(p.bgName, onDismiss = { naming = false }) {
                 // Empty (or the default name) goes back to "Background".
-                p.bgName = it.trim().let { n -> if (n == ctx.getString(R.string.bg_name_default)) "" else n }; naming = false; changed()
+                p.bgName = it.trim().let { n -> if (n == res.getString(R.string.bg_name_default)) "" else n }; naming = false; changed()
             }
             SwitchRow(Icons.Filled.VisibilityOff, stringResource(R.string.set_bg_hide), stringResource(R.string.set_bg_hide_sub2), p.hideBg) {
                 if (bgOpen) { p.hideBg = it; changed() } else onUnlock(LockArea.BACKGROUND)

@@ -468,6 +468,8 @@ fun DocPagesScreen(onClose: () -> Unit, onAddPage: () -> Unit, onCrop: (Int) -> 
 @Composable
 private fun DocSaveSheet(onDismiss: () -> Unit, onSaved: () -> Unit) {
     val ctx = LocalContext.current
+    // Strings come from the configuration-aware resources, so they follow language and screen changes.
+    val res = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     var fmt by remember { mutableStateOf(DocScan.Format.PDF) }
     var size by remember { mutableStateOf(DocScan.PageSize.FIT) }
@@ -517,11 +519,11 @@ private fun DocSaveSheet(onDismiss: () -> Unit, onSaved: () -> Unit) {
                 scope.launch {
                     val written = withContext(Dispatchers.Default) { DocScan.save(ctx, fmt, size, folder) { i -> scope.launch { busy = i + 1 } } }
                     busy = null
-                    if (written.isEmpty()) Toast.makeText(ctx, ctx.getString(R.string.doc_save_failed), Toast.LENGTH_LONG).show()
+                    if (written.isEmpty()) Toast.makeText(ctx, res.getString(R.string.doc_save_failed), Toast.LENGTH_LONG).show()
                     else { done = written; where = when {
-                        folder != null -> ctx.getString(R.string.doc_your_folder)
-                        written.first().second == "application/pdf" -> ctx.getString(R.string.doc_where_pdf)
-                        else -> ctx.getString(R.string.doc_where_images)
+                        folder != null -> res.getString(R.string.doc_your_folder)
+                        written.first().second == "application/pdf" -> res.getString(R.string.doc_where_pdf)
+                        else -> res.getString(R.string.doc_where_images)
                     } }
                 }
             }, enabled = b == null, modifier = Modifier.fillMaxWidth()) {

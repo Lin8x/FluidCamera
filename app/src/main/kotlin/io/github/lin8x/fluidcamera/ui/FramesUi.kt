@@ -102,6 +102,7 @@ private fun frameName(id: String): String {
 @Composable
 fun FramesSheet(c: CameraController, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
+    val res = androidx.compose.ui.platform.LocalResources.current
     val p = remember { Prefs.get(ctx) }
     var mine by remember { mutableStateOf(FrameArt.mine(ctx)) }
     var keepPlain by remember { mutableStateOf(p.frameKeepPlain) }
@@ -111,7 +112,7 @@ fun FramesSheet(c: CameraController, onDismiss: () -> Unit) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         val id = FrameArt.add(ctx, uri)
-        if (id == null) toast(ctx.getString(R.string.frame_add_failed)) else { mine = FrameArt.mine(ctx); c.pickFrame(id); onDismiss() }
+        if (id == null) toast(res.getString(R.string.frame_add_failed)) else { mine = FrameArt.mine(ctx); c.pickFrame(id); onDismiss() }
     }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).navigationBarsPadding().padding(bottom = 16.dp)) {
@@ -161,14 +162,14 @@ fun FramesSheet(c: CameraController, onDismiss: () -> Unit) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (r in listOf("4:3", "16:9", "1:1", "9:16")) AssistChip(onClick = {
                     val ok = FrameArt.saveTemplate(ctx, r)
-                    toast(if (ok) ctx.getString(R.string.frame_saved, "FluidCamera-frame-${r.replace(':', 'x')}.png") else ctx.getString(R.string.frame_save_failed))
+                    toast(if (ok) res.getString(R.string.frame_saved, "FluidCamera-frame-${r.replace(':', 'x')}.png") else res.getString(R.string.frame_save_failed))
                 }, label = { Text(r) }, leadingIcon = { Icon(Icons.Filled.Download, null, Modifier.size(18.dp)) })
             }
             if (FrameArt.isBuiltIn(c.frame)) {
                 val name = frameName(c.frame)
                 Row2(Icons.Filled.ContentCopy, stringResource(R.string.frame_save_as, name), stringResource(R.string.frame_save_as_sub), onClick = {
                     val ok = FrameArt.saveBuiltIn(ctx, c.frame)
-                    toast(if (ok) ctx.getString(R.string.frame_saved, "FluidCamera-frame-${c.frame}.png") else ctx.getString(R.string.frame_save_failed))
+                    toast(if (ok) res.getString(R.string.frame_saved, "FluidCamera-frame-${c.frame}.png") else res.getString(R.string.frame_save_failed))
                 })
             }
             SwitchRow(Icons.Filled.PhotoLibrary, stringResource(R.string.frame_keep_plain), null, keepPlain) { keepPlain = it; p.frameKeepPlain = it }

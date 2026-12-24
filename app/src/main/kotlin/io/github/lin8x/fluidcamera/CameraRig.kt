@@ -221,6 +221,7 @@ class CameraRig(private val context: Context) {
         return bindSingle(p, owner, cfg, photoInVideo = false)
     }
 
+    @androidx.annotation.OptIn(androidx.camera.core.ExperimentalZeroShutterLag::class)
     private suspend fun bindSingle(p: ProcessCameraProvider, owner: LifecycleOwner, cfg: RigConfig, photoInVideo: Boolean): RigInfo {
         unbindInternal(p)
         val ratio = if (cfg.video) AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
@@ -426,6 +427,7 @@ class CameraRig(private val context: Context) {
         return VideoCapture.Builder(recorder).setTargetRotation(cfg.targetRotation).build()
     }
 
+    @androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
     private fun finishBind(cam: Camera, photoInVideo: Boolean, dual: Boolean): RigInfo {
         val zs = cam.cameraInfo.zoomState.value
         val levels = runCatching { if (cam.cameraInfo.isTorchStrengthSupported) cam.cameraInfo.maxTorchStrengthLevel else 0 }.getOrDefault(0)

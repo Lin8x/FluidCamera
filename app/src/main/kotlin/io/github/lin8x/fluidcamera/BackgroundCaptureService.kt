@@ -39,6 +39,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** What a running background capture is doing, for the camera screen, widget and tiles. */
 data class BgStatus(
@@ -286,7 +288,8 @@ class BackgroundCaptureService : LifecycleService() {
                 val mins = (SystemClock.elapsedRealtime() - st.startedAt) / 60_000
                 val battery = runCatching { bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) }.getOrDefault(-1)
                 val charging = runCatching { bm.isCharging }.getOrDefault(true)
-                val free = Media.freeBytes(this@BackgroundCaptureService, d.saveTo)
+                // Free space is a disk query (a worker-thread call), so it runs off the main thread.
+                val free = withContext(Dispatchers.IO) { Media.freeBytes(this@BackgroundCaptureService, d.saveTo) }
                 val freeOk = free <= 0L || free == Long.MAX_VALUE // unknown: don't act on it
                 if (!logged) { logged = true; Diag.log(this@BackgroundCaptureService, "limits: battery=$battery% charging=$charging free=${free / 1_000_000}MB (stop at ${d.stopBatteryPercent}% / ${d.stopFreeMb}MB / ${d.stopAfterMinutes}min)") }
                 val reason = when {
