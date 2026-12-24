@@ -43,6 +43,7 @@ function Try-App($exe, $name) {
   $env:FLUIDCAMERA_HOME = "$tmp\$name"; New-Item -ItemType Directory $env:FLUIDCAMERA_HOME | Out-Null
   $said = (& $exe --version | Out-String).Trim()
   if ($said -ne "FluidCamera $version") { Fail "--version said '$said'" }
+  $parts = & $exe --check 2>$null | Out-String; Write-Host $parts.Trim(); if ($parts -notmatch 'ok    photos' -or $parts -match 'FAIL') { Fail 'some parts do not work' }
   $p = Open-App $exe
   Start-Sleep 4; Shoot $name
   & $exe --photo; $photo = Wait-For 'photo' { Get-ChildItem "$env:FLUIDCAMERA_HOME\Pictures\FluidCamera\*.jpg" -ErrorAction Ignore }

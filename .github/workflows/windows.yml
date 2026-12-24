@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix: { what: [lint, test, build] }
+      matrix: { what: [lint, core, window, build] }
     env: { CARGO_TERM_COLOR: never }
     steps:
       - uses: actions/checkout@v7
@@ -50,6 +50,7 @@ jobs:
       - name: GStreamer
         run: scripts\windows.ps1 setup
       - name: ${{ matrix.what }}
+        timeout-minutes: 15
         run: scripts\windows.ps1 ${{ matrix.what }}
       - uses: actions/cache/save@v5   # also when a test failed: the next try starts from here
         if: ${{ !cancelled() && steps.cache.outputs.cache-hit != 'true' }}
@@ -58,7 +59,7 @@ jobs:
         if: matrix.what == 'build'
         run: scripts\windows.ps1 check
       - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() && matrix.what != 'lint' }}
+        if: ${{ !cancelled() && (matrix.what == 'window' || matrix.what == 'build') }}
         with:
           name: windows-${{ matrix.what }}
           path: |

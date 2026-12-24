@@ -10,7 +10,7 @@ makes  bin/                 the libraries, and only those the plugins below need
 Needs Microsoft's lib.exe on the PATH; on Linux, for a look at the result, MinGW's dlltool."""
 import glob, os, shutil, struct, subprocess, sys, tempfile, zipfile
 
-PLUGINS = """app audioconvert audioparsers audioresample audiotestsrc autodetect coreelements imagefreeze isomp4 jpeg level libav
+PLUGINS = """app audioconvert audioparsers audioresample audiotestsrc autodetect coreelements deinterlace imagefreeze isomp4 jpeg level libav
 matroska mediafoundation multifile opus opusparse playback png typefindfunctions videoconvertscale videofilter
 videoparsersbad videotestsrc volume vpx wasapi2""".split()
 # What the Rust crates link to: cargo's name for it, the DLL, and the names the linker is given.
