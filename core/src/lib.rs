@@ -1,6 +1,7 @@
 //! FluidCamera's shared core. It knows cameras, files and settings, and nothing about any window.
 //! The app talks to it through [`engine::Engine`]: commands in, events out, both as JSON.
 pub mod camera;
+pub mod check;
 pub mod controls;
 #[cfg(target_os = "linux")]
 pub mod desktop;

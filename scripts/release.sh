@@ -181,6 +181,7 @@ if (( ci )); then
 else
   act ./scripts/build.sh release --official
   act ./scripts/build.sh linux --official
+  act ./packaging/linux/try.sh dist
   act ./scripts/release-assets.sh dist --sign
   act ./scripts/verify.sh dist
   files=(); for f in "${RELEASE_FILES[@]}"; do files+=("dist/$f"); done

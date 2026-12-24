@@ -53,7 +53,7 @@ C
 
 # Libraries every Linux desktop has, or that must match its drivers and sound server (from the AppImage excludelist).
 # libOpenGL is included: it only hands calls on to the system's libGLdispatch, and not every desktop has it.
-skip='^(ld-linux.*|lib(c|m|dl|rt|pthread|resolv|util|nsl|anl|BrokenLocale)\.so.*|libstdc\+\+\.so.*|libgcc_s\.so.*|libGL.*|libEGL.*|libGLX.*|libGLdispatch.*|libGLESv2.*|libgbm.*|libdrm.*|libva.*|libvdpau.*|libX11\.so.*|libX11-xcb.*|libxcb\.so.*|libwayland-.*|libasound.*|libpipewire.*|libjack.*|libfontconfig.*|libfreetype.*|libharfbuzz\.so.*|libz\.so.*|libexpat.*|libcom_err.*|libgpg-error.*|libp11-kit.*|libuuid.*|libudev.*|libsystemd.*|libdbus-1.*)$'
+skip='^(ld-linux.*|lib(c|m|dl|rt|pthread|resolv|util|nsl|anl|BrokenLocale)\.so.*|libstdc\+\+\.so.*|libgcc_s\.so.*|libGL.*|libEGL.*|libGLX.*|libGLdispatch.*|libGLESv2.*|libgbm.*|libdrm.*|libva.*|libvdpau.*|libX11\.so.*|libX11-xcb.*|libxcb\.so.*|libwayland-.*|libasound.*|libpipewire.*|libjack.*|libfontconfig.*|libfreetype.*|libharfbuzz\.so.*|libz\.so.*|libexpat.*|libgpg-error.*|libp11-kit.*|libuuid.*|libudev.*|libsystemd.*|libdbus-1.*)$'
 bundle() { # a self-contained tree in $1
   local d="$1" l; l="$(dirname "$(gcc -print-file-name=libQt6Core.so.6)")"; l="$(realpath "$l")"
   local qt="$l/qt6" gst="$l/gstreamer-1.0"
@@ -69,7 +69,9 @@ bundle() { # a self-contained tree in $1
   # The plain style is all that the file pickers need.
   rm -rf "$d"/lib/qt6/qml/QtQuick/Controls/{Material,Imagine,Universal,Fusion,designer} "$d"/lib/qt6/qml/QtQuick/Dialogs/quickimpl/qml/+{Material,Imagine,Universal,Fusion}
   cp -L "$qt"/qml/QtQuick/{qmldir,*.so,*.qmltypes} "$d/lib/qt6/qml/QtQuick/"
-  for p in app audioconvert audioparsers audioresample coreelements isomp4 jpeg level matroska multifile ogg opus playback png pulseaudio typefindfunctions videoconvertscale videofilter video4linux2 videoparsersbad videotestsrc audiotestsrc volume vorbis vpx openh264 va nvcodec voaacenc fdkaac pipewire imagefreeze; do
+  # No AAC: its only free decoder is under the GPL, and an encoder without a decoder would make recordings that
+  # stay silent here. Without one FluidCamera records Opus sound, which these copies can write and play.
+  for p in app autodetect audioconvert audioparsers audioresample coreelements deinterlace isomp4 jpeg level matroska multifile ogg opus opusparse playback png pulseaudio typefindfunctions videoconvertscale videofilter video4linux2 videoparsersbad videotestsrc audiotestsrc volume vorbis vpx openh264 va nvcodec pipewire imagefreeze; do
     [[ -f "$gst/libgst$p.so" ]] && cp -L "$gst/libgst$p.so" "$d/lib/gstreamer-1.0/"
   done
   cp -L "$(find /usr/lib /usr/libexec -name gst-plugin-scanner | head -1)" "$d/lib/gstreamer-1.0/"

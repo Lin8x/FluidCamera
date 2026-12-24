@@ -29,7 +29,7 @@ jobs:
       - name: Lint, unit tests, release build (debug-signed)
         run: ./gradlew --console=plain lint testDebugUnitTest assembleRelease
       - name: Shellcheck the scripts
-        run: shellcheck -S warning -x scripts/*.sh packaging/linux/package.sh linux/tests/run.sh install.sh
+        run: shellcheck -S warning -x scripts/*.sh packaging/linux/*.sh linux/tests/run.sh install.sh
       - name: Mockups (warns when an approved mockup is out of date)
         continue-on-error: true
         run: ./scripts/mockup-status.sh || { echo "::warning::An approved mockup is stale. Check it against the app and update its mockup.json (see mockups/README.md)."; exit 1; }
@@ -67,11 +67,8 @@ jobs:
       - run: ./scripts/build.sh linux
       - name: Speed (no GPU here, so only the start, idle use and size are compared)
         run: ./scripts/bench.sh linux
-      - name: The .deb installs and starts on a clean system
-        run: |
-          for os in ubuntu:24.04 ubuntu:26.04 debian:13; do
-            docker run --rm -v "$PWD/dist:/dist:ro" "$os" bash -ec 'apt-get update -qq; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends /dist/FluidCamera-Linux-amd64.deb >/dev/null; fluidcamera --version'
-          done
+      - name: Every package works on clean systems, with sound
+        run: ./packaging/linux/try.sh dist
       - uses: actions/upload-artifact@v7
         with: { name: linux-packages, path: dist/FluidCamera-Linux-*, retention-days: 14 }
       - uses: actions/upload-artifact@v7

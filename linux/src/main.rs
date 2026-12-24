@@ -11,6 +11,7 @@ const HELP: &str = "FluidCamera, a private camera
   fluidcamera --photo         take a photo now
   fluidcamera --bg-video      start or stop background video
   fluidcamera --bg-photos     start or stop background photos
+  fluidcamera --check         see whether video and sound work here (opens no camera or microphone)
   fluidcamera --version
 
 If FluidCamera is already open, it does what you ask in that window.";
@@ -36,6 +37,10 @@ fn main() {
     for a in std::env::args().skip(1) {
         match a.as_str() {
             "--photo" | "--bg-video" | "--bg-photos" => command = Some(a[2..].to_string()),
+            "--check" => {
+                use_bundled_plugins();
+                std::process::exit(!fluidcamera_core::check::run() as i32);
+            }
             "--version" | "-V" => return println!("FluidCamera {VERSION}"),
             "--help" | "-h" => return println!("{HELP}"),
             _ => {

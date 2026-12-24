@@ -190,6 +190,7 @@ Or install for your user only, without root, with one command. It checks the sig
 curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidCamera/main/install.sh | bash
 ```
 
+- The AppImage and the tarball record sound as Opus instead of AAC, which some older players can't play.
 - **System requirements:** a 64-bit Intel or AMD processor, glibc 2.39 or newer (Ubuntu 24.04, Debian 13, Fedora 40), X11 or Wayland, and a webcam.
 - **Size and speed:** shows the live picture about 0.2 s after starting and uses about 97 MB of memory, 8 % of one processor core with the camera on, and none when idle ([docs/performance.md](docs/performance.md)).
 
