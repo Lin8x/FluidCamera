@@ -1,0 +1,18 @@
+{
+  "metric": "frame_cpu_p90_ms",
+  "target": 16.7,
+  "accepted_up_to": 41,
+  "measured": {
+    "0.6.0": [
+      38.9,
+      38.2,
+      39.8,
+      38.6,
+      38.4
+    ]
+  },
+  "where": "Android emulator (API 35, x86_64), software graphics; no real phone measured. Traces: the time is mostly spent waiting for the emulator's graphics",
+  "accepted_by": "On 2026-12-24 at 16:47 UTC the maintainer chose \"Release once the rehearsal passes\" on the question \"Release v0.7.0 with Windows, though the same Android speed check fails?\". The option read: \"Windows goes out with that check over its limit for v0.7.0 only, and the notes say so. All other checks must pass.\"",
+  "follow_up": "Bring it back under 16.7 ms in the next version",
+  "why": "0.7.0 adds Windows. The Android app is the same as in 0.6.0"
+}

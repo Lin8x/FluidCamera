@@ -60,7 +60,7 @@ has been measured yet.
 
 ### Accepted exceptions
 
-A release can go out with one number over its limit only if the maintainer accepts it for that version, in `bench/exceptions/<version>.json`. The number is still measured, reported as over the limit and capped, and every other limit applies. So far: 0.6.0 (`frame_cpu_p90_ms`, up to 41 ms on the emulator).
+A release can go out with one number over its limit only if the maintainer accepts it for that version, in `bench/exceptions/<version>.json`. The number is still measured, reported as over the limit and capped, and every other limit applies. So far: 0.6.0 and 0.7.0 (`frame_cpu_p90_ms`, up to 41 ms on the emulator).
 
 ## Linux
 
