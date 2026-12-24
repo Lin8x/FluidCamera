@@ -97,7 +97,7 @@ apksigner="$(build_tool apksigner)"; [[ -x "$apksigner" ]] || die "apksigner not
 want="$(tr -d ': \n' <docs/android-signing-certificate.sha256 | tr 'a-f' 'A-F')"
 for f in dist/FluidCamera*.apk; do
   certs="$("$apksigner" verify --print-certs "$f" 2>&1)" || { echo "$certs" >&2; die "$f: signature doesn't verify"; }
-  got="$(awk -F': ' '/certificate SHA-256 digest/ {print $2; exit}' <<<"$certs" | tr -d ':' | tr 'a-f' 'A-F')"
+  got="$(awk -F': ' '/certificate SHA-256 digest/ {print $NF; exit}' <<<"$certs" | tr -d ':' | tr 'a-f' 'A-F')"
   if (( official )); then
     [[ "$got" == "$want" ]] || die "$f is signed with $got, not the official certificate ($want)."
     ok "$(basename "$f"): official certificate"

@@ -76,7 +76,7 @@ apksigner="$(build_tool apksigner)"
 for f in "${files[@]}"; do
   [[ "$f" == *.apk ]] || continue
   if [[ ! -x "$apksigner" ]]; then warn "apksigner not found (./scripts/setup.sh); skipped the APK certificate check"; break; fi
-  cert="$("$apksigner" verify --print-certs "$dir/$f" 2>/dev/null | awk -F': ' '/certificate SHA-256 digest/ {print $2; exit}' | tr -d ':' | tr 'a-f' 'A-F')"
+  cert="$("$apksigner" verify --print-certs "$dir/$f" 2>/dev/null | awk -F': ' '/certificate SHA-256 digest/ {print $NF; exit}' | tr -d ':' | tr 'a-f' 'A-F')"
   [[ -n "$cert" ]] || die "$f: the APK signature doesn't verify."
   [[ "$cert" == "$want_cert" ]] || die "$f is signed with $cert, not the official certificate."
   ok "$f: official signing certificate"
