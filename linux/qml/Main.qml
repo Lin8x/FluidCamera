@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Dialogs
 import FluidCamera
 import FluidCamera.Native
+import "Zoom.js" as Zoom
 
 Window {
     id: win
@@ -310,6 +311,10 @@ Window {
     Shortcut { sequences: [",", StandardKey.Preferences]; enabled: win.ask === "" && !win.typing; onActivated: { win.section = ""; win.screen = "set" } }
     Shortcut { sequences: ["F", StandardKey.FullScreen]; enabled: win.ask === "" && !win.typing; onActivated: win.visibility = win.visibility === Window.FullScreen ? Window.Windowed : Window.FullScreen }
     Shortcut { sequences: [StandardKey.Quit]; onActivated: win.close() }
+    component LookKey: Shortcut { enabled: win.screen === "gal" && win.ask === "" && !win.typing && !Store.locked }
+    LookKey { sequences: ["+", "=", StandardKey.ZoomIn]; onActivated: captures.item.zoomer.closer() }
+    LookKey { sequences: ["-", StandardKey.ZoomOut]; onActivated: captures.item.zoomer.further() }
+    LookKey { sequences: ["0", "Ctrl+0"]; onActivated: captures.item.zoomer.fit() }
     Shortcut { sequences: ["Left"]; enabled: win.screen === "gal" && win.ask === "" && !win.typing; onActivated: captures.item.step(-1) }
     Shortcut { sequences: ["Right"]; enabled: win.screen === "gal" && win.ask === "" && !win.typing; onActivated: captures.item.step(1) }
     Shortcut { sequences: [StandardKey.Delete]; enabled: win.screen === "gal" && win.ask === "" && !win.typing; onActivated: captures.item.trash() }
@@ -319,7 +324,7 @@ Window {
             if (win.ask) win.ask = ""
             else if (win.count) win.count = 0
             else if (win.panel) win.panel = ""
-            else if (win.screen === "gal") captures.item.leave()
+            else if (win.screen === "gal") captures.item.stepBack()
             else if (win.screen === "set") settings.item.leave()
             else if (win.screen === "doc") scanLoader.item.leave()
             else if (win.visibility === Window.FullScreen) win.visibility = Window.Windowed

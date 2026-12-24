@@ -34,8 +34,8 @@ fn main() {
     let (js, qml): (Vec<_>, Vec<_>) = qml.into_iter().partition(|p| p.extension().is_some_and(|e| e == "js"));
     println!("cargo::rerun-if-changed=qml");
     let one = |p: &Path| std::fs::read_to_string(p).is_ok_and(|t| t.starts_with("pragma Singleton") || t.contains("\npragma Singleton"));
-    let module = QmlModule::new("FluidCamera").depends(["QtQuick"]).qml_files(qml.iter().map(|p| QmlFile::from(p).singleton(one(p))));
     let testing = std::env::var_os("CARGO_FEATURE_TESTING").is_some();
+    let module = QmlModule::new("FluidCamera").depends(["QtQuick"]).qml_files(qml.iter().map(|p| QmlFile::from(p).singleton(one(p))));
     let b = CxxQtBuilder::new_qml_module(module)
         .file("src/bridge.rs")
         .cpp_file("cpp/videoview.h")
@@ -46,6 +46,7 @@ fn main() {
         .qrc_resources(js)
         .qt_module("Quick")
         .qt_module("Gui");
+    let b = if testing { b.qt_module("Test") } else { b };
     // SAFETY: only adds a define and warnings to the C++ compiler's command line.
     let b = unsafe {
         b.cc_builder(move |c| {

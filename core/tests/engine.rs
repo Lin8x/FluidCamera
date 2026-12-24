@@ -59,7 +59,7 @@ fn a_day_with_the_camera() {
             std::env::set_var(k, home.path().join(v));
         }
         std::env::set_var("FLUIDCAMERA_NO_DESKTOP", "1");
-        std::env::set_var("FLUIDCAMERA_TEST_CAMERAS", "Laptop webcam|Built in|smpte|640x360@30;Desk camera|USB|ball|320x180@120,640x360@30");
+        std::env::set_var("FLUIDCAMERA_TEST_CAMERAS", "Laptop webcam|Built in|smpte|640x360@30;Desk camera|USB|ball|320x180@120");
     }
     let (tx, rx) = channel();
     let e = Engine::start(
@@ -137,6 +137,15 @@ fn a_day_with_the_camera() {
         assert!(Instant::now() < end, "the second camera shows");
         std::thread::sleep(Duration::from_millis(20));
     }
+    // Their speeds differ (30 and 120 a second), and a photo and a video still have both.
+    a.call("photo", json!({}));
+    a.wait("saved");
+    a.call("record", json!({}));
+    a.wait("started");
+    a.until("tick", |t| t["seconds"].as_u64() >= Some(1));
+    a.call("record", json!({}));
+    assert_eq!(a.wait("stopped")["paths"].as_array().unwrap().len(), 1);
+    a.wait("thumb");
     a.call("set", json!({ "dual": 0 }));
 
     // Background video goes on with the window away, and the camera closes when it ends.
@@ -172,9 +181,9 @@ fn a_day_with_the_camera() {
     // Captures: background ones are apart until they're moved.
     let l = a.call("captures", json!(null));
     let of = |l: &Value, k: &str| l.as_array().unwrap().iter().filter(|i| i["kind"] == k).map(|i| i["path"].clone()).collect::<Vec<_>>();
-    assert!(of(&l, "bg").len() >= 3 && of(&l, "video").len() == 1);
+    assert!(of(&l, "bg").len() >= 3 && of(&l, "video").len() == 2);
     assert_eq!(a.call("move", json!(of(&l, "bg"))), json!(of(&l, "bg").len()));
-    assert!(files(&bg).is_empty() && files(&videos).len() == 2);
+    assert!(files(&bg).is_empty() && files(&videos).len() == 3);
 
     // The lock hides them from the window until the PIN is right.
     a.call("lock-set", json!({ "kind": "pin", "secret": "4829" }));

@@ -79,6 +79,293 @@ def survives_resizing(a):
     print("  ok nothing is lost while resizing")
 
 
+def grab(a, path, box, size="320x180"):
+    """The part of the window in `box`, small, for comparing."""
+    a.shot("/tmp/grab.png")
+    x, y, w, h = [round(v) for v in box]
+    subprocess.run(["convert", "/tmp/grab.png", "-crop", f"{w}x{h}+{x}+{y}", "+repage", "-resize", size + "!", path], check=True)
+
+
+def difference(one, two, size="320x180"):
+    """0 is the same picture, 1 is black against white."""
+    subprocess.run(["convert", two, "-resize", size + "!", "/tmp/two.png"], check=True)
+    r = subprocess.run(["compare", "-metric", "RMSE", one, "/tmp/two.png", "null:"], capture_output=True, text=True)
+    return float(r.stderr.split("(")[1].split(")")[0])
+
+
+PREVIEW = """(function() { const find = i => { if (i.codeTapped !== undefined && i.count !== undefined && i.ratio !== undefined) return i;
+  for (let n = 0; n < i.children.length; n++) { const r = find(i.children[n]); if (r) return r } return null };
+  const p = find(camera), q = p.mapToItem(null, 0, 0); return [q.x, q.y, p.width, p.height] })()"""
+
+
+def xdo(*args):
+    subprocess.run(["xdotool", *map(str, args)], check=True)
+
+
+def mouse(a, x, y):
+    ox, oy = a.get("[win.x, win.y]")
+    xdo("mousemove", round(ox + x), round(oy + y))
+    time.sleep(0.05)
+
+
+def last_frame(video, out):
+    for f in os.listdir("/tmp"):
+        if f.startswith("frame-"):
+            os.remove("/tmp/" + f)
+    subprocess.run(["gst-launch-1.0", "-q", "uridecodebin", f"uri=file://{video}", "!", "videoconvert", "!", "pngenc", "compression-level=1", "!", "multifilesink",
+                    "location=/tmp/frame-%05d.png", "max-files=2"], check=True, stderr=subprocess.DEVNULL)
+    os.replace("/tmp/" + max(f for f in os.listdir("/tmp") if f.startswith("frame-")), out)
+
+
+def zoom_while_taking(a):
+    """Every way to zoom, in every shape; and what is saved is what was shown, in every mode."""
+    a.js("Store.set({ category: 'photo', mode: 'photo', camera: 'test:Laptop webcam' })")
+    a.until("Store.live && Store.camera === 'test:Laptop webcam'")
+    for name, (w, h) in SHAPES.items():
+        resize(a, w, h)
+        a.js("Store.set({ zoom: 1 })")
+        x, y, pw, ph = a.get(PREVIEW)
+        mouse(a, x + pw / 2, y + ph / 2)
+        xdo("click", 4)
+        a.until("Store.zoom > 1.1")
+        xdo("click", 5)
+        a.until("Store.zoom < 1.05")
+        xdo("key", "plus")
+        a.until("Store.zoom === 1.25")
+        xdo("key", "minus")
+        a.until("Store.zoom === 1")
+        a.js(f"pinch {x + pw / 2} {y + ph / 2} 60 180 0 0")
+        time.sleep(0.3)
+        got = a.get("Store.zoom")
+        assert 1.8 < got < 3.2, f"{name}: two fingers gave {got}"
+        if name in ("short-wide", "very-short"):
+            a.js("win.panel = 'controls'")
+        time.sleep(0.2)
+        two = [b for b in a.get(BUTTONS) if b[0] == "2×" and b[5]]
+        assert two, f"{name}: no 2× button"
+        mouse(a, two[0][1] + two[0][3] / 2, two[0][2] + two[0][4] / 2)
+        xdo("click", 1)
+        a.until("Store.zoom === 2")
+        a.js("win.panel = ''")
+    print("  ok zooming by wheel, keys, two fingers and buttons in every shape")
+
+    resize(a, 1080, 680)
+    a.js("Store.setting('mirror', false)")
+    a.js("Store.setting('enhance', false)")
+    a.js("Store.setting('minimise', false)")
+    a.js("Store.setting('every', 1)")
+
+    def newest(before):
+        a.until(f"Store.call('captures').length > {before}")
+        time.sleep(0.4)
+        return a.get("Store.call('captures')[0].path")
+
+    def shown(path):
+        time.sleep(0.4)
+        box = a.get(PREVIEW)
+        # Without the timer or hint at the top, which isn't part of the picture.
+        grab(a, path, (box[0], box[1] + box[3] * 0.15, box[2], box[3] * 0.85))
+
+    def compare(name, path):
+        subprocess.run(["convert", path, "-gravity", "South", "-crop", "100%x85%+0+0", "+repage", "/tmp/saved.png"], check=True)
+        d = difference("/tmp/shown.png", "/tmp/saved.png")
+        assert d < 0.06, f"{name}: the saved picture differs from the zoomed preview by {d:.3f}"
+
+    for mode, zoom, dual in (("photo", 2.7, 0), ("night", 1.9, 0), ("burst", 3.4, 0), ("photo", 2.2, 1), ("photo", 2.2, 2)):
+        a.js(f"Store.set({{ mode: '{mode}', zoom: {zoom}, dual: {dual} }})")
+        a.until("Store.live")
+        time.sleep(1.2 if dual else 0.3)
+        shown("/tmp/shown.png")
+        n = a.get("Store.call('captures').length")
+        a.js("win.shoot()")
+        # Night only brightens; the shape of the picture is what counts.
+        path = newest(n)
+        if mode == "night":
+            for f in ("/tmp/shown.png", path):
+                subprocess.run(["convert", f, "-colorspace", "Gray", "-equalize", "/tmp/eq" + os.path.basename(f).replace("jpg", "png")], check=True)
+            os.replace("/tmp/eqshown.png", "/tmp/shown.png")
+            subprocess.run(["convert", path, "-gravity", "South", "-crop", "100%x85%+0+0", "+repage", "-colorspace", "Gray", "-equalize", "/tmp/saved.png"], check=True)
+            assert difference("/tmp/shown.png", "/tmp/saved.png") < 0.15, "night"
+        else:
+            compare(f"{mode}, dual {dual}", path)
+        time.sleep(0.6)
+    a.js("Store.set({ dual: 0 })")
+    print("  ok zoomed photos are saved as shown (photo, night, burst, two cameras)")
+
+    # Videos: started at one zoom, changed while recording; the last picture has to match the last preview.
+    for mode, cam in (("video", "Laptop webcam"), ("lapse", "Laptop webcam"), ("slow", "Desk camera"), ("bg", "Laptop webcam")):
+        a.js(f"Store.set({{ camera: 'test:{cam}' }})")
+        a.js(f"Store.set({{ category: 'video', mode: '{mode}', zoom: 1 }})")
+        a.until(f"Store.live && Store.mode === '{mode}'")
+        n = a.get("Store.call('captures').length")
+        a.js("win.shoot()")
+        a.until("Store.rec && Store.seconds >= 1")
+        box = a.get(PREVIEW)
+        mouse(a, box[0] + box[2] / 2, box[1] + box[3] / 2)
+        for _ in range(4):
+            xdo("click", 4)
+        a.until("Store.zoom > 2")
+        shown("/tmp/shown.png")
+        time.sleep(1.5)
+        a.js("win.shoot()")
+        a.until("!Store.rec")
+        last_frame(newest(n), "/tmp/last.png")
+        compare("video " + mode, "/tmp/last.png")
+    print("  ok zooming while recording is in the file (video, timelapse, slow motion, background)")
+
+    a.js("Store.set({ camera: 'test:Laptop webcam' })")
+    a.js("Store.set({ category: 'photo', mode: 'bg', zoom: 3 })")
+    a.until("Store.live")
+    shown("/tmp/shown.png")
+    n = a.get("Store.call('captures').length")
+    a.js("win.shoot()")
+    path = newest(n)
+    a.js("win.shoot()")
+    a.until("!Store.rec")
+    compare("background photo", path)
+
+    # A zoomed document: the outline lies on the page, and the page is found in the zoomed picture.
+    a.js("Store.set({ camera: 'test:Desk camera' })")
+    a.js("Store.set({ mode: 'doc', zoom: 1.1 })")
+    a.until("Store.live && Store.page")
+    time.sleep(0.6)
+    want = a.get("Store.page.map(c => [(c[0] - .5) * 1.1 + .5, (c[1] - .5) * 1.1 + .5])")
+    a.js("win.shoot()")
+    a.until("win.screen === 'doc' && Store.pages.length === 1")
+    for p, q in zip(want, a.get("Store.pages[0].quad")):
+        assert abs(p[0] - q[0]) < 0.03 and abs(p[1] - q[1]) < 0.03, (want, a.get("Store.pages[0].quad"))
+    a.js("Store.call('drop-pages')")
+    a.js("win.screen = 'cam'")
+    a.js("Store.set({ camera: 'test:Laptop webcam' })")
+    a.js("Store.set({ mode: 'photo', zoom: 1 })")
+    a.until("Store.live")
+    print("  ok background photos and documents while zoomed")
+
+
+def zoom_in_captures(a):
+    """Looking closely at a capture: limits, every input, and a fresh start for the next one."""
+    a.js("win.screen = 'gal'")
+    a.js("captures.item.tab = 'photo'")
+    a.until("captures.item.item && captures.item.zoomer.usable")
+    Z = "captures.item.zoomer"
+    state = lambda: a.get(f"[{Z}.by, {Z}.px * {Z}.size.w, {Z}.py * {Z}.size.h, {Z}.size.w, {Z}.size.h, {Z}.width, {Z}.height]")
+
+    def inside(where):
+        z, x, y, w, h, vw, vh = state()
+        assert 1 <= z <= 10, (where, z)
+        assert abs(x) <= max(0, (w * z - vw) / 2) + 0.6 and abs(y) <= max(0, (h * z - vh) / 2) + 0.6, (where, state())
+
+    def middle(dx=0.0, dy=0.0):
+        p = a.get(f"(function(){{ const p = {Z}.mapToItem(null, 0, 0); return [p.x, p.y, {Z}.width, {Z}.height] }})()")
+        return p[0] + p[2] * (0.5 + dx), p[1] + p[3] * (0.5 + dy)
+
+    for name, (w, h) in SHAPES.items():
+        resize(a, w, h)
+        if not a.get("captures.item.viewing"):
+            a.js("captures.item.open = true")
+        a.until(f"{Z}.usable")
+        a.js(f"{Z}.reset()")
+        # The wheel zooms at the pointer: what is under it stays under it.
+        fw, fh = state()[3:5]
+        px, py = fw * 0.2, fh * 0.2
+        cx, cy = middle()
+        mouse(a, cx + px, cy + py)
+        for _ in range(4):
+            xdo("click", 4)
+        a.until(f"{Z}.by > 2")
+        z, x, y, *_, vw, vh = state()
+        # (In the direction where the picture fills the window; in the other it stays centred until it does.)
+        assert fw >= vw - 1 or fh >= vh - 1
+        assert fw < vw - 1 or abs((px - x) / z - px) < 3, (name, state())
+        assert fh < vh - 1 or abs((py - y) / z - py) < 3, (name, state())
+        inside(name)
+        for _ in range(12):
+            xdo("click", 4)
+        a.until(f"{Z}.by === 10")
+        inside(name + " at 10×")
+        # Dragging far beyond the edge stops at the edge.
+        mx, my = middle()
+        mouse(a, mx, my)
+        xdo("mousedown", 1)
+        for i in range(1, 6):
+            mouse(a, mx + i * 20, my + i * 12)
+        xdo("mouseup", 1)
+        inside(name + " dragged")
+        a.js(f"(function(){{ {Z}.px = 99; {Z}.settle() }})()")
+        inside(name + " clamped")
+        pill = a.get("(function(){ const out = []; const walk = i => { if (!i.visible) return; if (i.label && i.mark !== undefined && i.tapped !== undefined) { const p = i.mapToItem(null, 0, 0); out.push([p.x, p.y, i.width, i.height]) } for (let n = 0; n < i.children.length; n++) walk(i.children[n]) }; walk(captures.item.zoomer); return out })()")
+        assert len(pill) == 3 and all(p[0] >= 0 and p[0] + p[2] <= w and p[1] + p[3] <= h - 32 for p in pill), (name, pill)
+        a.js("captures.item.stepBack()")
+        a.until(f"{Z}.by === 1")
+        assert a.get("captures.item.viewing"), "Esc goes to Fit first"
+    print("  ok zooming and panning a capture stays inside its edges in every shape")
+
+    # Resizing keeps the zoom and the place.
+    resize(a, 1640, 760)
+    a.js(f"{Z}.to(4, Qt.point({Z}.size.w * .1, 0), false)")
+    for w, h in SHAPES.values():
+        resize(a, w, h)
+        if a.get("captures.item.viewing"):
+            assert abs(a.get(f"{Z}.by") - 4) < 0.01
+            inside("resized")
+    resize(a, 1080, 680)
+    a.js(f"{Z}.reset()")
+
+    cx, cy = middle(0.1, 0.1)
+    mouse(a, cx, cy)
+    xdo("click", "--repeat", 2, "--delay", 60, 1)
+    a.until(f"Math.abs({Z}.by - 2.5) < .01")
+    a.until("captures.item.sharper || !captures.item.canSharpen")
+    if SHOTS:
+        a.shot(os.path.join(SHOTS, "zoomed-capture.png"))
+    time.sleep(0.5)
+    xdo("click", "--repeat", 2, "--delay", 60, 1)
+    a.until(f"{Z}.by === 1")
+    xdo("key", "plus")
+    a.until(f"{Z}.by === 1.5")
+    xdo("key", "0")
+    a.until(f"{Z}.by === 1")
+    xdo("key", "plus")
+    a.until(f"{Z}.by === 1.5")
+    xdo("click", 2)
+    a.until(f"{Z}.by === 1")
+    a.js(f"pinch {cx} {cy} 60 180 40 0")
+    a.until(f"{Z}.by > 1.8 && {Z}.by < 4")
+    inside("pinched")
+    before = a.get("captures.item.path")
+    xdo("key", "Right")
+    a.until(f"captures.item.path !== {before!r}")
+    assert a.get(f"{Z}.by") == 1, "the next capture starts at Fit"
+    print("  ok double-click, keys, middle button, two fingers; the next capture starts at Fit")
+
+    # Videos: a click plays or pauses, a drag doesn't, and the pill stays clear of the progress bar.
+    a.js("captures.item.tab = 'video'")
+    a.until(f"captures.item.item && captures.item.item.video && {Z}.usable")
+    cx, cy = middle(0.15, -0.2)
+    mouse(a, cx, cy)
+    xdo("click", 1)
+    a.until("captures.item.playing")
+    xdo("click", 1)
+    a.until("!captures.item.playing")
+    for _ in range(4):
+        xdo("click", 4)
+    a.until(f"{Z}.by > 2")
+    xdo("mousedown", 1)
+    for i in range(1, 6):
+        mouse(a, cx - i * 15, cy)
+    xdo("mouseup", 1)
+    time.sleep(0.3)
+    assert not a.get("captures.item.playing"), "a drag is not a click"
+    assert a.get(f"{Z}.px") < 0
+    inside("video")
+    assert a.get("captures.item.pillClear"), "the pill covers the progress bar"
+    a.js("captures.item.tab = 'all'")
+    assert a.get(f"{Z}.by") == 1
+    xdo("key", "Escape")
+    a.until("win.screen === 'cam' && Store.live")
+    print("  ok videos zoom too, and a drag doesn't play them")
+
+
 def keys(a):
     resize(a, 1080, 680)
     press = lambda k: (subprocess.run(["xdotool", "key", k], check=True), time.sleep(0.25))
@@ -215,6 +502,8 @@ app.until("Store.live")
 shapes(app)
 survives_resizing(app)
 keys(app)
+zoom_while_taking(app)
+zoom_in_captures(app)
 err = [l for l in app.errors().splitlines() if ".qml" in l]
 app.quit()
 assert not err, "\n".join(err)

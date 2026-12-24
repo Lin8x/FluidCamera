@@ -112,6 +112,7 @@ This list is for Android. [On Linux](#features-on-linux) is further down.
 - Background video and photos with the window minimised, always with a notification (Stop, Take photo) and, on X11, a mini preview. Loop recording, stop after a set time, a warning at 1 GB free and a clean stop at 100 MB
 - Document scanning: finds the page, straightens and cleans it, saves a PDF (with a password if you like) or images, and copies the text if Tesseract is installed
 - QR codes, brightness, contrast and warmth, and Pro (exposure, gain, focus) on cameras that offer those controls
+- Zoom into captures up to 10×, photos, scans and playing videos alike: scroll, pinch, double-click, `+` and `-` or the buttons, and drag to look around
 - Captures: copy, open in your editor, show in folder, move to the trash; an optional PIN or password for showing them in FluidCamera (the files stay ordinary files that other apps can open)
 - A layout for every window size, from phone-shaped to ultrawide, keyboard shortcuts, global shortcuts through your desktop, and quick actions on the taskbar icon
 - No tray icon and nothing left running: closing the window quits, and asks first if you're recording

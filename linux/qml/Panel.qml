@@ -46,7 +46,7 @@ Item {
 
     component Title: Label { size: 18; font.bold: true; color: "#e6eeed"; bottomPadding: 6 }
     component Head: Label { color: Theme.cam; font.weight: Font.Bold; topPadding: 16; bottomPadding: 4 }
-    Component { id: controls; Controls {} }
+    Component { id: controls; Controls { zoom: p.shape.short } }
     Component { id: cameras; Column { Title { text: qsTr("Camera") } CameraList { width: parent.width } } }
     Component { id: mics; Column { Title { text: qsTr("Microphone") } MicList { width: parent.width; meter: true } } }
     Component { id: frames; FramePicker { onSay: t => p.say(t) } }

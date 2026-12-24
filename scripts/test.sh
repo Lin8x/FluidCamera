@@ -26,7 +26,7 @@ if (( linux )); then
   if in_linux 'dbus-run-session -- cargo test --locked --workspace' >"$log" 2>&1; then grep '^test result: ok. [1-9]' "$log"
   else tail -80 "$log"; die "core tests failed"; fi
   step "Linux: window tests"
-  in_linux 'cargo build --locked -q -p fluidcamera --features testing 2>/dev/null && linux/tests/run.sh linux/tests/window.py "${FC_TARGET:-target}/debug/fluidcamera" build/shapes' || die "window tests failed"
+  in_linux 'cargo build --locked -q -p fluidcamera --features testing 2>/dev/null && linux/tests/run.sh linux/tests/zoom_limits.py "${FC_TARGET:-target}/debug/fluidcamera" && linux/tests/run.sh linux/tests/window.py "${FC_TARGET:-target}/debug/fluidcamera" build/shapes' || die "window tests failed"
   ok "Linux tests passed"
   exit 0
 fi

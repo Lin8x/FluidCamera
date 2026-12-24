@@ -124,6 +124,13 @@ pub fn save_thumb(p: &Path, pic: &Rgb, length: Option<f64>) -> Result<PathBuf> {
 }
 /// Makes a video's small picture.
 pub fn make_thumb(p: &Path) -> Result<(PathBuf, f64)> {
+    // One at a time: the list asks again while the first is still being made.
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let t = thumb_path(p, modified(p));
+    if let (true, Some(l)) = (t.exists(), std::fs::read_to_string(t.with_extension("len")).ok().and_then(|l| l.parse().ok())) {
+        return Ok((t, l));
+    }
     let (len, pic) = crate::record::peek(p)?;
     Ok((save_thumb(p, &pic, Some(len.as_secs_f64()))?, len.as_secs_f64()))
 }

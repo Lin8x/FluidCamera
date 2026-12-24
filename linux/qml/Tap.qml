@@ -13,8 +13,10 @@ Item {
     property real radius: 10
     property real edge: 0
     property color edgeColor: "transparent"
-    readonly property alias pressed: mouse.pressed
-    readonly property alias hovered: mouse.containsMouse
+    readonly property alias pressed: area.pressed
+    readonly property alias hovered: area.containsMouse
+    // False when something above or below handles the mouse.
+    property alias mouse: area.enabled
     signal tapped()
 
     activeFocusOnTab: true
@@ -40,7 +42,7 @@ Item {
         anchors.fill: parent
         radius: tap.radius
         color: tap.hover
-        visible: mouse.containsMouse && tap.enabled
+        visible: area.containsMouse && tap.enabled
     }
     Rectangle {
         anchors { fill: parent; margins: -3 }
@@ -51,14 +53,14 @@ Item {
         z: 9
     }
     MouseArea {
-        id: mouse
+        id: area
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: tap.tapped()
     }
     Timer {
-        running: mouse.containsMouse && !mouse.pressed && tap.tip !== ""
+        running: area.containsMouse && !area.pressed && tap.tip !== ""
         interval: 700
         onTriggered: Tip.show(tap, tap.tip)
     }

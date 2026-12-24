@@ -86,7 +86,11 @@ impl Capture {
                     let sample = s.pull_sample().map_err(|_| gst::FlowError::Eos)?;
                     let caps = sample.caps().ok_or(gst::FlowError::Error)?;
                     if info.as_ref().is_none_or(|(c, _)| c.as_ref() != caps) {
-                        let i = gst_video::VideoInfo::from_caps(caps).map_err(|_| gst::FlowError::NotNegotiated)?;
+                        // Every frame says 30 a second, whatever the camera does: its own time says when it was taken, and
+                        // pictures from two cameras with different speeds could not be put together otherwise.
+                        let mut same = caps.to_owned();
+                        same.make_mut().set("framerate", gst::Fraction::new(30, 1));
+                        let i = gst_video::VideoInfo::from_caps(&same).map_err(|_| gst::FlowError::NotNegotiated)?;
                         info = Some((caps.to_owned(), i));
                     }
                     let vi = &info.as_ref().expect("just set").1;

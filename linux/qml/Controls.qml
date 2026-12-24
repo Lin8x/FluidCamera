@@ -5,9 +5,17 @@ import FluidCamera
 Column {
     id: c
     property bool docked: false
+    // Short windows have no room for the zoom buttons beside the shutter.
+    property bool zoom: false
     readonly property var names: ({ exposure: qsTr("Exposure"), gain: qsTr("Gain"), focus: qsTr("Focus") })
     component Head: Label { color: Theme.cam; font.weight: Font.Bold; topPadding: 16; bottomPadding: 4 }
     Label { text: qsTr("Camera controls"); size: 18; font.bold: true; color: "#e6eeed"; bottomPadding: 6 }
+    Row {
+        visible: c.zoom
+        spacing: 6
+        bottomPadding: 10
+        Repeater { model: [1, 2, 5]; Btn { required property int modelData; onCamera: true; quiet: Math.abs(Store.zoom - modelData) > 0.06; label: modelData + "×"; onTapped: Store.set({ zoom: modelData }) } }
+    }
     CameraList { width: parent.width }
     Head { visible: Store.video; text: qsTr("Microphone") }
     MicList { visible: Store.video; width: parent.width; meter: !c.docked }

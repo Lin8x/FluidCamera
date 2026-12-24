@@ -18,9 +18,16 @@ Rectangle {
     readonly property var item: list.find(c => c.path === path) || null
     readonly property bool viewing: !!item && (shape.two || open)
     readonly property bool solo: !shape.two && viewing
-    onListChanged: if (!item) { path = shape.two && list.length ? list[0].path : ""; open = false }
-    onTabChanged: { open = false; path = shape.two && list.length ? list[0].path : "" }
-    onPathChanged: { player.playing = false; player.on = false; Store.call("unplay") }
+    onViewingChanged: stage.reset()
+    onListChanged: Qt.callLater(choose)
+    onTabChanged: { stage.reset(); open = false; Qt.callLater(choose) }
+    // After a change of the list: the first one when nothing that is still there is chosen.
+    function choose() {
+        if (list.some(c => c.path === path)) return
+        open = false
+        path = shape.two && list.length ? list[0].path : ""
+    }
+    onPathChanged: { stage.reset(); sharp.wanted = false; player.playing = false; player.on = false; Store.call("unplay") }
     Component.onCompleted: if (!Store.locked) Store.refresh()
     Component.onDestruction: Store.call("unplay")
 
@@ -29,6 +36,13 @@ Rectangle {
         const i = list.findIndex(c => c.path === path) + n
         if (list[i]) { path = list[i].path; grid.positionViewAtIndex(i, GridView.Contain) }
     }
+    // Esc looks at the whole picture first, then goes back.
+    function stepBack() { if (viewing && stage.zoomed) stage.fit(); else leave() }
+    readonly property alias zoomer: stage
+    readonly property alias playing: player.playing
+    readonly property alias canSharpen: sharp.more
+    readonly property bool sharper: sharp.status === Image.Ready
+    readonly property bool pillClear: !bar.visible || stage.pillGap >= stage.height - bar.y + 10
     function leave() { if (solo) open = false; else back() }
     function trash() {
         if (!item) return
@@ -130,22 +144,47 @@ Rectangle {
         y: g.solo ? head.height : grid.y
         width: parent.width - x - (info.visible ? info.width : 0)
         height: parent.height - y
-        Item {
+        Zoomer {
             id: stage
             anchors { left: parent.left; right: parent.right; top: parent.top; bottom: acts.top }
+            video: !!g.item && g.item.video
+            usable: player.on || big.status === Image.Ready
+            pillGap: player.on ? 36 : 8
+            property real shown: 16 / 9
+            ratio: player.on ? player.ratio : shown
+            onClicked: if (video) play.toggle()
             Image {
                 id: big
                 anchors.fill: parent
                 visible: !player.on
                 readonly property string file: !g.item ? "" : g.item.thumb ? g.item.thumb : g.item.pdf || g.item.video ? "" : g.item.path
+                // Sized for the screen, not the window, so that resizing never loads it again.
+                readonly property int most: Math.min(2560, Math.ceil(Math.max(Screen.width, Screen.height) * Screen.devicePixelRatio))
                 source: file && g.viewing ? Host.url(file) : ""
                 asynchronous: true
                 autoTransform: true
                 cache: false
                 fillMode: Image.PreserveAspectFit
-                sourceSize { width: Math.min(2560, Math.ceil(Math.max(640, stage.width) / 320) * 320 * Screen.devicePixelRatio) }
+                sourceSize: Qt.size(most, most)
+                onStatusChanged: if (status === Image.Ready && implicitHeight > 0) stage.shown = implicitWidth / implicitHeight
             }
-            Icon { anchors.centerIn: parent; visible: !!g.item && g.item.pdf && !big.source.toString(); name: "picture_as_pdf"; size: 72; color: "#9db0ae" }
+            // All the detail there is, loaded on top once someone looks closer. The other picture stays below until this one
+            // is ready, so nothing flashes. 4096 pixels keep it under 64 MB; it is dropped again at Fit.
+            Image {
+                id: sharp
+                property bool wanted: false
+                readonly property bool more: Math.max(big.implicitWidth, big.implicitHeight) >= big.most
+                anchors.fill: parent
+                visible: big.visible && status === Image.Ready
+                source: wanted && more && big.status === Image.Ready ? big.source : ""
+                asynchronous: true
+                autoTransform: true
+                cache: false
+                fillMode: Image.PreserveAspectFit
+                sourceSize: Qt.size(4096, 4096)
+            }
+            Timer { running: stage.by > 1.2 && !player.on && !sharp.wanted; interval: 200; onTriggered: sharp.wanted = true }
+            Connections { target: stage; function onZoomedChanged() { if (!stage.zoomed) sharp.wanted = false } }
             VideoView {
                 id: player
                 property bool on: false
@@ -153,29 +192,40 @@ Rectangle {
                 visible: on
                 source: 2
                 fit: true
-                width: Math.min(parent.width, parent.height * ratio)
-                height: width / ratio
-                anchors.centerIn: parent
+                anchors.fill: parent
                 Connections { target: Store; function onPlayed() { player.playing = false } }
             }
+        }
+        // What lies over the picture and doesn't zoom with it.
+        Item {
+            anchors.fill: stage
+            Icon { anchors.centerIn: parent; visible: !!g.item && g.item.pdf && !big.source.toString(); name: "picture_as_pdf"; size: 72; color: "#9db0ae" }
+            // The mouse goes through to the picture, which tells a click from a drag; this is for the keyboard and screen readers.
             Tap {
+                id: play
                 visible: !!g.item && g.item.video
-                anchors.fill: parent
-                radius: 0
+                anchors.centerIn: parent
+                width: 56
+                height: 56
+                radius: 28
                 hover: "transparent"
+                mouse: false
                 label: player.playing ? qsTr("Pause") : qsTr("Play")
-                onTapped: {
-                    if (!player.on) { player.on = true; player.playing = true; const r = Store.call("play", g.path); if (r && r.error) { player.on = false; g.say(qsTr("This video can’t be played here")) } }
-                    else { player.playing = !player.playing; Store.call("playing", player.playing) }
+                opacity: !player.playing ? 1 : stage.hovered || activeFocus ? 0.6 : 0
+                fill: "#aa000000"
+                onTapped: toggle()
+                function toggle() {
+                    if (!player.on) {
+                        player.on = true
+                        player.playing = true
+                        const r = Store.call("play", g.path)
+                        if (r && r.error) { player.on = false; g.say(qsTr("This video can’t be played here")) }
+                    } else {
+                        player.playing = !player.playing
+                        Store.call("playing", player.playing)
+                    }
                 }
-                Rectangle {
-                    anchors.centerIn: parent
-                    visible: !player.playing || parent.hovered
-                    opacity: player.playing ? 0.6 : 1
-                    width: 56; height: 56; radius: 28
-                    color: "#aa000000"
-                    Icon { anchors.centerIn: parent; name: player.playing ? "pause" : "play_arrow"; size: 30 }
-                }
+                Icon { anchors.centerIn: parent; name: player.playing ? "pause" : "play_arrow"; size: 30 }
             }
             Rectangle {
                 id: bar

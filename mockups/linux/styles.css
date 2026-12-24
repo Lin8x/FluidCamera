@@ -172,3 +172,5 @@ progress{width:100%;accent-color:var(--acc)}
 .gonehint{position:absolute;inset:0 0 48px;display:grid;place-content:center;text-align:center;color:#fff;font-size:15px;padding:24px}
 @media(max-width:600px){.hd{padding-block:14px 10px}h1{font-size:26px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* zoom in a capture */
+.view .im{overflow:hidden}.zoomy{touch-action:none}.zoomy.in{cursor:grab}.zb{position:absolute;right:10px;bottom:8px;display:flex;background:#101617cc;border-radius:19px}.zb button{min-width:38px;height:38px;border-radius:19px;display:grid;place-items:center;font-size:13px;font-weight:600}.zb button:hover{background:#2b3637}.zb .n{min-width:46px}

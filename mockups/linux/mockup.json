@@ -18,6 +18,7 @@
     "No tray icon. Closing quits; closing while recording asks first. Background capture runs minimised with a notification and mini preview.",
     "Portrait is left out for now. Slow motion shows only for cameras with 120 fps or more.",
     "Built differently from the mockup: no Share button (Linux has no common share menu); loop recording says it keeps half an hour; the permission screen offers Try again, since desktop apps outside a sandbox have no permission prompt; Pro shows only for cameras that offer manual controls.",
-    "The mockup was committed in 4e64d67. approved_commit is 940e25a, where the real screens were finished to match it, so later changes to them show up as stale."
+    "The mockup was committed in 4e64d67. approved_commit is 940e25a, where the real screens were finished to match it, so later changes to them show up as stale.",
+    "v2 (artifact version 1798087172-f3de, 2026-12-24) adds zoom in captures, which Dan asked for on 2026-12-24 together with the release. In the app the zoom buttons are also in Camera controls in short windows, which have no room for them beside the shutter."
   ]
 }

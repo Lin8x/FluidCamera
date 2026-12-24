@@ -22,6 +22,8 @@
 #ifdef FC_TESTING
 #include <QtCore/QSocketNotifier>
 #include <QtQml/QQmlExpression>
+#include <QtTest/QTest>
+#include <QtTest/qtesttouch.h>
 #endif
 
 Host::Host(QObject *parent) : QObject(parent) {
@@ -134,6 +136,23 @@ int32_t fc_run(int argc, char **argv, const char *version) {
         if (code.startsWith(QLatin1String("shot "))) {
             const bool ok = win->grabWindow().save(code.mid(5));
             out = ok ? QStringLiteral("ok") : QStringLiteral("failed");
+        } else if (code.startsWith(QLatin1String("pinch "))) {
+            // pinch <centre x> <y> <finger distance before> <after> <centre moves by x> <y>
+            static auto *pad = QTest::createTouchDevice();
+            QList<qreal> v;
+            for (const auto &n : code.mid(6).split(QLatin1Char(' ')))
+                v << n.toDouble();
+            auto at = [&](qreal t, int side) {
+                const qreal d = v[2] + (v[3] - v[2]) * t;
+                return QPoint(qRound(v[0] + v[4] * t + side * d / 2), qRound(v[1] + v[5] * t));
+            };
+            QTest::touchEvent(win, pad).press(1, at(0, -1), win).press(2, at(0, 1), win);
+            for (int i = 1; i <= 20; ++i) {
+                QTest::touchEvent(win, pad).move(1, at(i / 20.0, -1), win).move(2, at(i / 20.0, 1), win);
+                QTest::qWait(5);
+            }
+            QTest::touchEvent(win, pad).release(1, at(1, -1), win).release(2, at(1, 1), win);
+            out = QStringLiteral("ok");
         } else {
             QQmlExpression e(qmlContext(win), win, code);
             bool undefined = false;
