@@ -1,4 +1,5 @@
 import QtQuick
+import FluidCamera
 import FluidCamera.Native
 
 // The small picture of a capture.

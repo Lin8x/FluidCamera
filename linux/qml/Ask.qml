@@ -1,4 +1,5 @@
 import QtQuick
+import FluidCamera
 
 // The questions in the middle of the window.
 Item {

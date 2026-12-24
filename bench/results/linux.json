@@ -1,0 +1,15 @@
+{
+  "version": "0.5.0",
+  "commit": "0cc03da",
+  "date": "2026-12-24T01:19:29Z",
+  "where": "screen",
+  "start_ms": 203,
+  "preview_cpu_percent": 7.5,
+  "memory_mb": 96.7,
+  "memory_pss_mb": 121.3,
+  "recording_cpu_percent": 21.5,
+  "memory_recording_mb": 176.1,
+  "idle_cpu_percent": 0.0,
+  "deb_mb": 3.4,
+  "appimage_mb": 46.6
+}

@@ -1,4 +1,5 @@
 import QtQuick
+import FluidCamera
 
 // Everything that can be pressed: by mouse, touch, keyboard and screen reader.
 Item {

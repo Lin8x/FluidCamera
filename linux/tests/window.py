@@ -15,7 +15,7 @@ WANT = {"narrow-tall": "stack", "medium": "mid", "wide": "side", "very-wide": "s
 # Every button that is shown: its name and box, to find ones that are cut off or on top of each other.
 BUTTONS = """(function() { const out = []; const walk = i => { if (!i.visible || i.opacity === 0) return;
   if (i.tapped !== undefined && i.label && i.width > 0) { const p = i.mapToItem(null, 0, 0); out.push([i.label, p.x, p.y, i.width, i.height, i.enabled]) }
-  for (const c of i.children) walk(c) }; walk(camera); return out })()"""
+  for (let n = 0; n < i.children.length; n++) walk(i.children[n]) }; walk(camera); return out })()"""
 
 
 def resize(a, w, h):
@@ -173,6 +173,43 @@ def background():
     a.quit()
 
 
+def shortcuts():
+    """Global shortcuts, against a stand-in for the desktop's portal."""
+    from gi.repository import Gio, GLib
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    face = "org.freedesktop.portal.GlobalShortcuts"
+    path = "/org/freedesktop/portal/desktop"
+    asked = []
+    def answer(req, results):
+        GLib.timeout_add(50, lambda: bus.emit_signal(None, req, "org.freedesktop.portal.Request", "Response", GLib.Variant("(ua{sv})", (0, results))) and False)
+    def call(c, sender, p, i, m, args, inv):
+        a = args.unpack()
+        token = a[-1]["handle_token"]
+        req = f"{path}/request/{sender[1:].replace('.', '_')}/{token}"
+        if m == "CreateSession":
+            answer(req, {"session_handle": GLib.Variant("s", path + "/session/x")})
+        else:
+            asked.extend(a[1])
+            answer(req, {"shortcuts": GLib.Variant("a(sa{sv})", [(s[0], {"trigger_description": GLib.Variant("s", "Meta+Shift+" + s[0][0].upper())}) for s in a[1]])})
+        inv.return_value(GLib.Variant("(o)", (req,)))
+    xml = f"""<node><interface name='{face}'><method name='CreateSession'><arg type='a{{sv}}' direction='in'/><arg type='o' direction='out'/></method>
+      <method name='BindShortcuts'><arg type='o' direction='in'/><arg type='a(sa{{sv}})' direction='in'/><arg type='s' direction='in'/><arg type='a{{sv}}' direction='in'/><arg type='o' direction='out'/></method>
+      <property name='version' type='u' access='read'/></interface></node>"""
+    bus.register_object(path, Gio.DBusNodeInfo.new_for_xml(xml).interfaces[0], call, lambda *_: GLib.Variant("u", 2), None)
+    Gio.bus_own_name_on_connection(bus, "org.freedesktop.portal.Desktop", 0, None, None)
+    a = App(EXE, desktop=True)
+    a.until("Store.live")
+    assert a.get("Store.call('can').shortcuts") is True
+    a.js("Store.call('shortcuts')")
+    a.until("Store.keys.photo === 'Meta+Shift+P'")
+    assert [s[0] for s in asked] == ["photo", "bg-video", "bg-photos", "mini"], asked
+    n = a.get("Store.latest.length")
+    bus.emit_signal(None, path, face, "Activated", GLib.Variant("(osta{sv})", (path + "/session/x", "photo", 0, {})))
+    a.until(f"Store.latest.length === {n + 1}")
+    a.quit()
+    print("  ok global shortcuts")
+
+
 app = App(EXE)
 app.until("Store.live")
 shapes(app)
@@ -182,4 +219,5 @@ err = [l for l in app.errors().splitlines() if ".qml" in l]
 app.quit()
 assert not err, "\n".join(err)
 background()
+shortcuts()
 print("window tests passed")

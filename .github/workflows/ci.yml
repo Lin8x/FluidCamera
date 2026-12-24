@@ -29,7 +29,7 @@ jobs:
       - name: Lint, unit tests, release build (debug-signed)
         run: ./gradlew --console=plain lint testDebugUnitTest assembleRelease
       - name: Shellcheck the scripts
-        run: shellcheck -S warning -x scripts/*.sh
+        run: shellcheck -S warning -x scripts/*.sh packaging/linux/package.sh linux/tests/run.sh install.sh
       - name: Mockups (warns when an approved mockup is out of date)
         continue-on-error: true
         run: ./scripts/mockup-status.sh || { echo "::warning::An approved mockup is stale. Check it against the app and update its mockup.json (see mockups/README.md)."; exit 1; }
@@ -46,6 +46,37 @@ jobs:
             app/build/reports/
             app/build/test-results/
           retention-days: 7
+
+  linux:
+    name: Linux app (lint, tests, packages)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Newest stable Rust
+        run: rustup update stable --no-self-update && rustup default stable && rustup component add rustfmt clippy
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: linux-${{ hashFiles('Cargo.lock', 'packaging/linux/Dockerfile') }}
+          restore-keys: linux-
+      # All of it runs in the container from packaging/linux/Dockerfile, the same as on a developer's computer.
+      - run: ./scripts/lint.sh linux
+      - run: ./scripts/test.sh linux
+      - run: ./scripts/build.sh linux
+      - name: Speed (no GPU here, so only the start, idle use and size are compared)
+        run: ./scripts/bench.sh linux
+      - name: The .deb installs and starts on a clean system
+        run: |
+          for os in ubuntu:24.04 ubuntu:26.04 debian:13; do
+            docker run --rm -v "$PWD/dist:/dist:ro" "$os" bash -ec 'apt-get update -qq; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends /dist/FluidCamera-Linux-amd64.deb >/dev/null; fluidcamera --version'
+          done
+      - uses: actions/upload-artifact@v7
+        with: { name: linux-packages, path: dist/FluidCamera-Linux-*, retention-days: 14 }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: linux-shapes, path: build/shapes/, retention-days: 14, if-no-files-found: ignore }
 
   bench:
     name: Benchmarks (emulator)

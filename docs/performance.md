@@ -58,6 +58,21 @@ has been measured yet.
 | APK size, each processor type | < ~15 MB | 4.1 MB (universal 4.3 MB) |
 | APK size, universal | n/a | TBD | n/a |
 
+## Linux
+
+Measured with `./scripts/bench.sh linux` on 2026-12-23: Kubuntu 26.04, Ryzen 5 9600X with its built-in graphics, a made-up 1080p camera at 30 frames a second. No real webcam has been measured yet.
+
+| Measurement | Target | Result |
+|---|---|---|
+| Start to live picture (median of 5, made-up camera) | < 1 s | 0.2 s |
+| Memory of its own with the camera on | < 100 MB | 97 MB (about 175 MB while recording) |
+| Processor, camera on | < 15 % of one core | 7.5 % |
+| Processor, recording 1080p (VP8, no hardware encoder) | < 60 % of one core | 22 % |
+| Processor, camera off | about 0 % | 0 % |
+| Package size | < 20 MB | 3.4 MB (.deb); 47 MB (AppImage, brings its own Qt) |
+
+A real webcam adds the time it takes to open, often half a second or more.
+
 ## Checking it yourself
 
 - Startup: `adb shell am start -W -n io.github.lin8x.fluidcamera/.MainActivity` prints `TotalTime`

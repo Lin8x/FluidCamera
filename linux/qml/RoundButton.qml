@@ -1,4 +1,5 @@
 import QtQuick
+import FluidCamera
 
 // An icon on the camera screen or in a header.
 Tap {

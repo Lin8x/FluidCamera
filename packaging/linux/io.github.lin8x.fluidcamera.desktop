@@ -1,0 +1,28 @@
+[Desktop Entry]
+Type=Application
+Name=FluidCamera
+GenericName=Camera
+Comment=A private camera for photos, videos and scans
+Exec=fluidcamera
+Icon=io.github.lin8x.fluidcamera
+Terminal=false
+Categories=AudioVideo;Video;Recorder;Qt;
+Keywords=webcam;photo;video;record;scan;document;qr;
+StartupWMClass=fluidcamera
+StartupNotify=true
+Actions=photo;bg-video;bg-photos;
+
+[Desktop Action photo]
+Name=Take a photo
+Icon=camera-photo
+Exec=fluidcamera --photo
+
+[Desktop Action bg-video]
+Name=Start or stop background video
+Icon=camera-video
+Exec=fluidcamera --bg-video
+
+[Desktop Action bg-photos]
+Name=Start or stop background photos
+Icon=view-list-images
+Exec=fluidcamera --bg-photos

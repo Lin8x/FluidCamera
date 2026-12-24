@@ -1,4 +1,5 @@
 import QtQuick
+import FluidCamera
 
 // Camera controls: docked at the side of very wide windows, a panel elsewhere.
 Column {

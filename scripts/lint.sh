@@ -5,9 +5,10 @@
 #
 #   ./scripts/lint.sh             everything
 #   ./scripts/lint.sh --scripts   only the scripts (no Gradle)
+#   ./scripts/lint.sh linux       only the Linux app: cargo fmt, clippy, and qmllint for syntax errors
 . "$(dirname "$0")/_lib.sh"
-only_scripts=0
-case "${1:-}" in "") ;; --scripts) only_scripts=1 ;; -h|--help) usage; exit 0 ;; *) die "Unknown option: $1 (see --help)" ;; esac
+only_scripts=0; linux=1; have docker || [[ -n "${FLUIDCAMERA_NATIVE:-}" ]] || linux=0
+case "${1:-}" in "") ;; linux) only_scripts=2 ;; --scripts) only_scripts=1 ;; -h|--help) usage; exit 0 ;; *) die "Unknown option: $1 (see --help)" ;; esac
 fail=0
 
 if (( ! only_scripts )); then
@@ -16,8 +17,16 @@ if (( ! only_scripts )); then
   else warn "lint found errors: app/build/reports/lint-results-debug.html"; fail=1; fi
 fi
 
+if (( only_scripts != 1 && linux )); then
+  step "Linux app"
+  if in_linux "cargo fmt --check && cargo clippy --locked --workspace --all-targets --features testing -- -D warnings && qmllint --bare -I /none linux/qml/*.qml 2>&1 | { ! grep -E 'Error:.*(Expected|Unexpected|Syntax)'; }" >/tmp/fc-lint.$$ 2>&1; then ok "cargo fmt, clippy and QML syntax"
+  else grep -vE '^ +(Compiling|Checking)|^warning: fluidcamera@' /tmp/fc-lint.$$ | tail -40; warn "the Linux app has problems"; fail=1; fi
+  rm -f /tmp/fc-lint.$$
+fi
+(( only_scripts == 2 )) && { (( fail )) && die "Lint found problems."; ok "Lint passed"; exit 0; }
+
 step "Scripts"
-for f in scripts/*.sh; do bash -n "$f" || { warn "syntax error in $f"; fail=1; }; done
+for f in scripts/*.sh packaging/linux/package.sh install.sh; do bash -n "$f" || { warn "syntax error in $f"; fail=1; }; done
 ok "bash -n"
 if have shellcheck; then
   if shellcheck -S warning -x scripts/*.sh; then ok "shellcheck"; else fail=1; fi

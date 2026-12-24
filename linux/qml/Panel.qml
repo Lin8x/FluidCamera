@@ -1,4 +1,5 @@
 import QtQuick
+import FluidCamera
 
 // A sheet from the bottom in narrow windows, a panel beside the tools elsewhere.
 Item {

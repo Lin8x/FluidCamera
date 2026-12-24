@@ -3,7 +3,8 @@
 Thanks for helping. Bug reports, ideas, testing on your phone, translations and code are all welcome.
 
 FluidCamera is an Android camera app written in Kotlin with Jetpack Compose (Material 3) and
-CameraX. The approved design is the clickable mockup in [mockups/camera/](mockups/camera/): open
+CameraX, and a Linux app in Rust with a Qt Quick window (`core/` and `linux/`, see
+[docs/building.md](docs/building.md#the-linux-app)). The approved Android design is the clickable mockup in [mockups/camera/](mockups/camera/): open
 its `index.html` in a browser to see how the screens should look and behave.
 
 ## Issues

@@ -56,6 +56,9 @@ fn main() {
         })
     };
     b.build();
+    // The AppImage and the tarball bring their own libraries, next to the program.
+    println!("cargo::rustc-link-arg-bins=-Wl,-rpath,$ORIGIN/../lib");
+    println!("cargo::rustc-link-arg-bins=-Wl,--as-needed");
     for f in ["videoview", "frameart", "host"] {
         println!("cargo::rerun-if-changed=cpp/{f}.h");
         println!("cargo::rerun-if-changed=cpp/{f}.cpp");

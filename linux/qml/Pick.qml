@@ -1,4 +1,5 @@
 import QtQuick
+import FluidCamera
 import QtQuick.Templates as T
 
 // A choice from a short list. `options` is [[value, text], …].

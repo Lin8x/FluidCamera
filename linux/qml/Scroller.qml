@@ -1,4 +1,5 @@
 import QtQuick
+import FluidCamera
 
 // A column that scrolls when it has to, with a thin bar to show it.
 Flickable {

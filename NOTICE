@@ -15,4 +15,7 @@ FluidMessages (https://github.com/Lin8x/FluidMessages) and OpenPacketLab
 The app uses these libraries under their own licenses: AndroidX (Activity,
 Compose, Material 3, Material Icons, CameraX, Lifecycle, WorkManager,
 ExifInterface, DocumentFile, ProfileInstaller) and Jetpack Compose, all
-Apache-2.0. The tests use JUnit 4 (EPL-1.0) and org.json (Public Domain).
+Apache-2.0. The Linux app uses Qt 6 (LGPL-3.0) and GStreamer
+(LGPL-2.1), linked dynamically, cxx-qt (MIT or Apache-2.0), other Rust crates
+under MIT, Apache-2.0 or similar licenses (listed in Cargo.lock), and icons from
+Google's Material Symbols (Apache-2.0). The tests use JUnit 4 (EPL-1.0) and org.json (Public Domain).

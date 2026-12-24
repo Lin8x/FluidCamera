@@ -19,6 +19,7 @@ cxx = "1"
 cxx-qt = "0.10"
 cxx-qt-lib = "0.10"
 fluidcamera-core = { path = "../core" }
+libc = "0.2"
 serde_json = "1"
 
 [build-dependencies]

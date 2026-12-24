@@ -1,6 +1,6 @@
 # Installing FluidCamera
 
-FluidCamera runs on **Android 10 or newer** and doesn't need Google Play Services.
+FluidCamera runs on **Android 10 or newer** (without Google Play Services) and on [Linux](#linux).
 
 ## Direct download (GitHub Releases)
 
@@ -53,6 +53,17 @@ Coming soon. Everything F-Droid needs is in this repository:
   permission and no built-in updater, since F-Droid handles updates
 
 Until FluidCamera is in F-Droid, use Obtainium or the direct download.
+
+## Linux
+
+Not released yet; the files come with the next release. See the [README](../README.md#linux) for which one to pick.
+
+- **.deb:** `sudo apt install ./FluidCamera-Linux-amd64.deb`. Remove it with `sudo apt remove fluidcamera`.
+- **AppImage:** make it executable (`chmod +x FluidCamera-Linux-amd64.AppImage`) and open it.
+- **Tarball:** unpack it anywhere and run `FluidCamera/bin/fluidcamera`.
+- **install.sh:** installs the tarball for your user with a menu entry, after checking its signature.
+
+Removing FluidCamera never deletes captures. Settings are in `~/.config/fluidcamera`.
 
 ## Moving between install types
 

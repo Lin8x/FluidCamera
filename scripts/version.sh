@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Shows or sets the version. VERSION is the one source of truth: the app's versionName and
-# versionCode (1.2.3 -> 10203) come from it.
+# versionCode (1.2.3 -> 10203) come from it, and Cargo.toml (the Linux app) is kept equal to it.
 #
 #   ./scripts/version.sh             print it
 #   ./scripts/version.sh 0.2.0       set it (x.y.z, or x.y.z-beta.N for a pre-release)
@@ -16,7 +16,11 @@ next() {
 }
 set_to() {
   [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]] || die "Not a version: $1 (x.y.z or x.y.z-beta.N)"
-  printf '%s\n' "$1" >VERSION; ok "Version is now $1"
+  printf '%s\n' "$1" >VERSION
+  # The Linux app's version, in the workspace and in the lock file.
+  sed -i -E "s/^version = \"[^\"]+\" # kept equal/version = \"$1\" # kept equal/" Cargo.toml
+  sed -i -E '/^name = "fluidcamera(-core)?"$/{n;s/^version = .*/version = "'"$1"'"/}' Cargo.lock
+  ok "Version is now $1"
 }
 case "${1:-}" in
   -h|--help) usage ;;

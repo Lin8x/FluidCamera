@@ -1,4 +1,5 @@
 import QtQuick
+import FluidCamera
 
 // Asks for the PIN or password.
 Item {

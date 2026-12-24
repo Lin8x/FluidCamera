@@ -1,4 +1,5 @@
 import QtQuick
+import FluidCamera
 
 // One line on a settings page: a text, a smaller text, and a control at the end.
 Item {

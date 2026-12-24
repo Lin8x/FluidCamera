@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.lin8x.fluidcamera</id>
+  <name>FluidCamera</name>
+  <summary>A private camera for photos, videos and scans</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <developer id="io.github.lin8x"><name>Lin8x</name></developer>
+  <description>
+    <p>FluidCamera takes photos and videos with any webcam and keeps them on your computer. There are no accounts, no tracking, and no network use except checking for updates.</p>
+    <ul>
+      <li>Photos, videos, timelapse, bursts and night photos, with zoom, timer, grid and photo frames</li>
+      <li>Background video and photos with the window minimised, always with a visible notification</li>
+      <li>Document scanning to PDF, and QR codes, read entirely on your computer</li>
+      <li>A window that rearranges itself for every size, from phone-shaped to ultrawide</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.lin8x.fluidcamera.desktop</launchable>
+  <url type="homepage">https://github.com/Lin8x/FluidCamera</url>
+  <url type="bugtracker">https://github.com/Lin8x/FluidCamera/issues</url>
+  <provides><binary>fluidcamera</binary></provides>
+  <supports><control>pointing</control><control>keyboard</control><control>touch</control></supports>
+  <requires><display_length compare="ge">360</display_length></requires>
+  <content_rating type="oars-1.1"/>
+  <screenshots>
+    <screenshot type="default"><image>https://raw.githubusercontent.com/Lin8x/FluidCamera/main/docs/images/linux-wide.png</image><caption>The camera in a wide window</caption></screenshot>
+  </screenshots>
+  <releases><release version="@VERSION@" date="@DATE@"/></releases>
+</component>

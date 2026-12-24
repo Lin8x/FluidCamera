@@ -13,6 +13,10 @@ FluidCamera 0.1.0 **doesn't encrypt anything itself**, and doesn't claim to.
 - Updates are protected by HTTPS, the SHA-256 checksums in each release, and the APK signing
   certificate (see [updating.md](updating.md) and [verify.md](verify.md)).
 
+## On Linux
+
+Captures aren't encrypted. The captures lock stores only an Argon2id hash of your PIN or password (256 MiB, random salt, `~/.config/fluidcamera/lock.json`) and hides captures inside FluidCamera; other apps can still open the files. A scan saved with a PDF password is encrypted with AES-256 as defined in PDF 2.0. Updates are checked against the release key's Ed25519 signature.
+
 ## Planned: the vault
 
 A vault for photos and videos, locked with a PIN or password, is planned. The plan, which may still

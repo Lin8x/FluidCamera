@@ -1,4 +1,5 @@
 import QtQml
+import FluidCamera
 
 // The texts for the PIN and password rules, the same as on Android: a PIN has 4 to 12 digits, a password 12 to 64 characters.
 QtObject {

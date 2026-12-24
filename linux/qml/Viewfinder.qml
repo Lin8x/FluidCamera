@@ -1,4 +1,5 @@
 import QtQuick
+import FluidCamera
 
 // The picture as large as it fits, with the camera's name and quality below or over it, or the reason there is none.
 Item {
@@ -40,10 +41,14 @@ Item {
     Flow {
         id: pills
         visible: v.showPills && !!Store.cam
-        readonly property real one: childrenRect.width
         width: Math.min(v.width - 12, implicitRow)
         // The width all pills need on one line; a Flow only says it after wrapping.
-        readonly property real implicitRow: [...children].reduce((a, c) => a + (c.visible ? c.width + spacing : 0), 0)
+        readonly property real implicitRow: {
+            let w = 0
+            for (let i = 0; i < children.length; i++)
+                if (children[i].visible) w += children[i].width + spacing
+            return w
+        }
         spacing: 6
         x: Math.round((v.width - width) / 2)
         y: v.stack ? preview.y + preview.height + 10 : v.height - height - 8

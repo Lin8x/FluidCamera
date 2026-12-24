@@ -81,6 +81,27 @@ your APK with the official one using `apksigner verify --print-certs` (different
 ./scripts/bench.sh           # performance, see performance.md
 ```
 
+## The Linux app
+
+The Linux app is two Rust crates in one workspace, apart from the Android build:
+
+- `core/`: cameras, recording, photos, scanning, the lock and updates, on GStreamer. It has no user interface and talks JSON, so other platforms can use it later.
+- `linux/`: the Qt Quick window (`qml/`), a small C++ part for the GPU preview and the clipboard (`cpp/`), and [cxx-qt](https://github.com/KDAB/cxx-qt) between them. Window sizes are named once, in `linux/qml/Layout.js`.
+
+You need Docker and [Rust](https://rustup.rs). Everything else is in the container from `packaging/linux/Dockerfile`:
+
+```sh
+./scripts/build.sh linux     # dist/FluidCamera-Linux-amd64.deb, .AppImage and .tar.gz
+./scripts/test.sh linux      # core tests, and the real window driven through every shape
+./scripts/lint.sh linux      # cargo fmt, clippy, QML syntax
+./scripts/bench.sh linux     # speed, memory and size
+./scripts/dev.sh linux --demo   # run it here with made-up cameras (needs Qt and GStreamer developer packages)
+```
+
+Packages are built on Ubuntu 24.04 (Qt 6.4, GStreamer 1.24) so they run there and on newer systems. Tests use made-up cameras from `FLUIDCAMERA_TEST_CAMERAS` (see `core/src/devices.rs`); no real camera is opened.
+
+The preview takes frames from GStreamer's `appsink` and converts the colours in a shader (`linux/shaders/`). Without a working GPU the picture is drawn by the processor instead.
+
 ## Other scripts
 
 | Script | Does |

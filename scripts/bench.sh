@@ -3,6 +3,9 @@
 #
 #   ./scripts/bench.sh            all of it (Android is the only platform)
 #   ./scripts/bench.sh android    the same
+#   ./scripts/bench.sh linux      the Linux app with a made-up 1080p camera: start to live picture, processor use, memory,
+#                                 package sizes. On this computer's own screen if it has Qt (a window opens for half a
+#                                 minute), otherwise in the build container without a GPU. Saves bench/results/linux.json
 #   ./scripts/bench.sh profile    regenerate the Baseline Profile (app/src/release/generated/baselineProfiles)
 #   ./scripts/bench.sh --no-run   only re-check the numbers already in bench/results/latest.json
 #
@@ -13,8 +16,31 @@
 # Emulator numbers are a guide only: real phones start faster and draw with the GPU.
 . "$(dirname "$0")/_lib.sh"
 mode="${1:-android}"
-case "$mode" in -h|--help) usage; exit 0 ;; android|profile|--no-run) ;; *) die "Unknown option $mode (see --help)" ;; esac
+case "$mode" in -h|--help) usage; exit 0 ;; android|linux|profile|--no-run) ;; *) die "Unknown option $mode (see --help)" ;; esac
 have jq || die "bench.sh needs jq."
+if [[ "$mode" == linux ]]; then
+  out=bench/results/linux.json
+  step "Building"
+  in_linux 'cargo build --locked -q --release -p fluidcamera --features testing 2>/dev/null; cp "${FC_TARGET:-target}/release/fluidcamera" packaging/linux/out/fluidcamera-bench' || die "the build failed"
+  exe="$ROOT/packaging/linux/out/fluidcamera-bench"
+  step "Measuring"
+  if [[ -n "${DISPLAY:-}" && -z "${CI:-}" ]] && ! ldd "$exe" | grep -q 'not found'; then where="screen"; res="$(python3 linux/tests/bench.py "$exe")"
+  else where="container, no GPU"; res="$(in_linux "linux/tests/run.sh linux/tests/bench.py /src/packaging/linux/out/fluidcamera-bench" | tail -1)"; fi
+  size() { [[ -f "$1" ]] && stat -c %s "$1" | awk '{printf "%.1f", $1 / 1048576}' || echo null; }
+  jq -n --argjson r "$res" --arg v "$(version)" --arg c "$(git rev-parse --short HEAD)" --arg w "$where" --argjson deb "$(size dist/FluidCamera-Linux-amd64.deb)" --argjson app "$(size dist/FluidCamera-Linux-amd64.AppImage)" \
+    '{version: $v, commit: $c, date: (now | todate), where: $w} + $r + {deb_mb: $deb, appimage_mb: $app}' >"$out"
+  fail=0
+  for k in $(jq -r '.linux | keys_unsorted[]' bench/targets.json); do
+    v="$(jq -r ".$k // empty" "$out")"; t="$(jq -r ".linux.$k" bench/targets.json)"
+    [[ -n "$v" ]] || { warn "$k: not measured"; continue; }
+    # Without a GPU the processor draws the picture, so only the start and the idle use can be compared.
+    if [[ "$where" != screen && "$k" =~ preview|recording|memory ]]; then warn "$k = $v (drawn without a GPU, not compared)"; continue; fi
+    if awk -v v="$v" -v t="$t" 'BEGIN{exit !(v > t * 1.2)}'; then echo "${R}✗${N} $k = $v (target $t)"; fail=1; else ok "$k = $v (target $t)"; fi
+  done
+  (( fail == 0 )) || die "Performance got worse. See docs/performance.md."
+  ok "Within the limits. Saved $out"
+  exit 0
+fi
 out=bench/results/latest.json
 
 if [[ "$mode" == profile ]]; then

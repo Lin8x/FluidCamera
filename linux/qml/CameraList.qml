@@ -1,4 +1,5 @@
 import QtQuick
+import FluidCamera
 
 Column {
     id: l

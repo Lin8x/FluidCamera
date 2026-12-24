@@ -4,7 +4,7 @@
 
 # FluidCamera
 
-**A private, fast camera for Android**
+**A private, fast camera for Android and Linux**
 
 A free and open source camera that keeps your photos to yourself.<br>No Google Play Services, no accounts, no tracking, and no network use except checking for updates.
 
@@ -12,7 +12,7 @@ A free and open source camera that keeps your photos to yourself.<br>No Google P
 
 <br>
 
-<a href="#android"><img src="docs/images/get-android.svg" height="56" alt="Get it for Android"></a><br><a href="https://github.com/Lin8x/FluidCamera/releases"><img src="docs/images/get-releases.svg" height="56" alt="All releases and downloads"></a>
+<a href="#android"><img src="docs/images/get-android.svg" height="56" alt="Get it for Android"></a> <a href="#linux"><img src="docs/images/get-linux.svg" height="56" alt="Get it for Linux"></a><br><a href="https://github.com/Lin8x/FluidCamera/releases"><img src="docs/images/get-releases.svg" height="56" alt="All releases and downloads"></a>
 
 </div>
 
@@ -26,7 +26,13 @@ A free and open source camera that keeps your photos to yourself.<br>No Google P
   <br><sub>FluidCamera 0.1.0 on the Android emulator (its camera shows a made-up 3D room). The approved design is in <a href="mockups/camera/">mockups/camera</a>.</sub>
 </p>
 
-**Contents:** [Overview](#overview) · [Features](#features) · [Installation](#installation) ([Android](#android) · [Obtainium](#obtainium) · [F-Droid](#f-droid)) · [Updating](#updating-and-uninstalling) · [Verifying downloads](#verifying-downloads) · [Security and privacy](#security-and-privacy) · [Building from source](#building-from-source) · [Documentation](#documentation) · [Contributing](#contributing) · [Security](#security) · [License](#license)
+<p align="center">
+  <img src="docs/images/linux-wide.png" width="640" alt="FluidCamera on Linux in a wide window: tools on the left, a made-up room in the picture, modes and the shutter on the right">
+  <img src="docs/images/linux-narrow.png" width="200" alt="The same window made narrow: one column with the tools on top and the shutter at the bottom">
+  <br><sub>FluidCamera on Linux, with a made-up picture instead of a camera.</sub>
+</p>
+
+**Contents:** [Overview](#overview) · [Features](#features) · [Installation](#installation) ([Android](#android) · [Obtainium](#obtainium) · [F-Droid](#f-droid) · [Linux](#linux)) · [Updating](#updating-and-uninstalling) · [Verifying downloads](#verifying-downloads) · [Security and privacy](#security-and-privacy) · [Building from source](#building-from-source) · [Documentation](#documentation) · [Contributing](#contributing) · [Security](#security) · [License](#license)
 
 <br>
 
@@ -39,11 +45,13 @@ FluidCamera is a camera app for people who want a capable camera that doesn't wa
 - **Background capture.** It can keep recording video, or keep taking photos, with the screen off or the app closed. Android's camera indicator and notification always show while it does.
 - **Open.** Apache-2.0, built from this repository, with signed releases you can check yourself.
 
-It runs on Android 10 and newer. It doesn't need Google Play Services.
+It runs on Android 10 and newer, without Google Play Services, and on Linux desktops.
 
 <br>
 
 # Features
+
+This list is for Android. [On Linux](#features-on-linux) is further down.
 
 **Taking photos and videos**
 - Photo and Video switches above the shutter, each with its own sub-modes:
@@ -94,6 +102,21 @@ It runs on Android 10 and newer. It doesn't need Google Play Services.
 
 **Languages**
 - English for now, with everything ready for translations ([docs/translating.md](docs/translating.md))
+
+### Features on Linux
+
+- Any webcam or capture card, found as you plug it in, with its sizes and speeds; two cameras at once, picture-in-picture or side by side
+- Photos, night photos (8 shots joined into one), bursts, videos with sound, timelapse, and slow motion on cameras with 120 frames a second or more; zoom to 200×, timer, grid, four shapes, photo frames, and your own PNG frames
+- Take photos while recording, and pause a recording
+- Screen light: the window around the picture turns white to light your face
+- Background video and photos with the window minimised, always with a notification (Stop, Take photo) and, on X11, a mini preview. Loop recording, stop after a set time, a warning at 1 GB free and a clean stop at 100 MB
+- Document scanning: finds the page, straightens and cleans it, saves a PDF (with a password if you like) or images, and copies the text if Tesseract is installed
+- QR codes, brightness, contrast and warmth, and Pro (exposure, gain, focus) on cameras that offer those controls
+- Captures: copy, open in your editor, show in folder, move to the trash; an optional PIN or password for showing them in FluidCamera (the files stay ordinary files that other apps can open)
+- A layout for every window size, from phone-shaped to ultrawide, keyboard shortcuts, global shortcuts through your desktop, and quick actions on the taskbar icon
+- No tray icon and nothing left running: closing the window quits, and asks first if you're recording
+
+Not on Linux yet: Portrait, a share menu, Flatpak, Snap, .rpm and AUR packages, and ARM builds.
 
 ### Coming later
 
@@ -149,6 +172,25 @@ Turn on "Include pre-releases" in Obtainium only if you want beta versions.
 ### F-Droid
 
 Coming soon. FluidCamera is ready for F-Droid (its metadata is in this repository, and F-Droid builds have no network permission and leave updates to F-Droid), but it isn't in the F-Droid repository yet. Until then, use [Obtainium](#obtainium) or the [direct download](#android).
+
+## Linux
+
+> The Linux version is new and hasn't been released yet. These downloads appear with the next release; until then, [build it](docs/building.md#the-linux-app).
+
+| Download | For |
+|---|---|
+| [FluidCamera-Linux-amd64.deb](https://github.com/Lin8x/FluidCamera/releases/latest/download/FluidCamera-Linux-amd64.deb) | Ubuntu 24.04 and newer, Kubuntu, Debian 13 and others based on them. **Pick this one if it fits.** 3 MB; uses your system's Qt and GStreamer |
+| [FluidCamera-Linux-amd64.AppImage](https://github.com/Lin8x/FluidCamera/releases/latest/download/FluidCamera-Linux-amd64.AppImage) | Other distributions, in one file. 47 MB; brings its own Qt |
+| [FluidCamera-Linux-amd64.tar.gz](https://github.com/Lin8x/FluidCamera/releases/latest/download/FluidCamera-Linux-amd64.tar.gz) | The same as a folder you can put anywhere. 50 MB |
+
+Or install for your user only, without root, with one command. It checks the signature and the checksum first; run it again to update, or add `-s -- --uninstall` after `bash` to remove it:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidCamera/main/install.sh | bash
+```
+
+- **System requirements:** a 64-bit Intel or AMD processor, glibc 2.39 or newer (Ubuntu 24.04, Debian 13, Fedora 40), X11 or Wayland, and a webcam.
+- **Size and speed:** shows the live picture about 0.2 s after starting and uses about 97 MB of memory, 8 % of one processor core with the camera on, and none when idle ([docs/performance.md](docs/performance.md)).
 
 <br>
 
@@ -210,13 +252,13 @@ cd FluidCamera
 ./scripts/build.sh release
 ```
 
-The APKs land in `dist/`, signed with your debug key (so they can't update an official install). `./scripts/dev.sh` installs and opens a debug build on a connected phone. See [docs/building.md](docs/building.md), including the F-Droid build.
+The APKs land in `dist/`, signed with your debug key (so they can't update an official install). For Linux: `./scripts/build.sh linux` (needs Docker and Rust). `./scripts/dev.sh` installs and opens a debug build on a connected phone. See [docs/building.md](docs/building.md), including the F-Droid build.
 
 <br>
 
 # Documentation
 
-- [Installation](docs/installation.md): which APK, Obtainium, F-Droid
+- [Installation](docs/installation.md): which APK, Obtainium, F-Droid, Linux
 - [Updating](docs/updating.md): the in-app updater, channels and what it checks
 - [Verifying downloads](docs/verify.md): GPG, checksums and the APK certificate
 - [Privacy](docs/privacy.md): what FluidCamera stores, removes and never touches

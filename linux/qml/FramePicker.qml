@@ -1,4 +1,5 @@
 import QtQuick
+import FluidCamera
 import QtQuick.Dialogs
 import FluidCamera.Native
 

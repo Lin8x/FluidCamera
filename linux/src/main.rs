@@ -15,6 +15,22 @@ const HELP: &str = "FluidCamera, a private camera
 
 If FluidCamera is already open, it does what you ask in that window.";
 
+const GST: [&str; 3] = ["GST_PLUGIN_SYSTEM_PATH_1_0", "GST_PLUGIN_SCANNER_1_0", "GST_REGISTRY_1_0"];
+
+/// The AppImage and the tarball carry GStreamer's plugins in ../lib.
+fn use_bundled_plugins() -> bool {
+    let Some(root) = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.parent()?.to_path_buf())) else { return false };
+    if !root.join("share/fluidcamera-bundle").is_file() {
+        return false;
+    }
+    let plugins = root.join("lib/gstreamer-1.0");
+    let values = [plugins.clone(), plugins.join("gst-plugin-scanner"), fluidcamera_core::settings::cache_dir().join("gstreamer.bin")];
+    let _ = std::fs::create_dir_all(fluidcamera_core::settings::cache_dir());
+    // SAFETY: the first thing the program does; there is only one thread.
+    unsafe { GST.iter().zip(values).for_each(|(k, v)| std::env::set_var(k, v)) };
+    true
+}
+
 fn main() {
     let mut command = None;
     for a in std::env::args().skip(1) {
@@ -28,10 +44,25 @@ fn main() {
             }
         }
     }
+    // Camera pictures are megabytes each and come thirty times a second. Handing them back to the system instead of
+    // keeping them for later saves tens of megabytes.
+    #[cfg(target_env = "gnu")]
+    // SAFETY: plain numbers, before any other thread exists.
+    unsafe {
+        libc::mallopt(libc::M_ARENA_MAX, 2);
+        libc::mallopt(libc::M_MMAP_THRESHOLD, 512 * 1024);
+        libc::mallopt(libc::M_TRIM_THRESHOLD, 1024 * 1024);
+    }
+    let bundled = use_bundled_plugins();
     let Some(engine) = Engine::start(VERSION, command.as_deref(), Box::new(bridge::emit), Box::new(bridge::draw_frame)) else {
         // Another window is open and has the command now.
         return;
     };
+    if bundled {
+        // Apps started from here (an editor, the file manager) must not find our plugins.
+        // SAFETY: GStreamer has read them, and nothing else reads the environment at this moment.
+        unsafe { GST.iter().for_each(|k| std::env::remove_var(k)) };
+    }
     for n in 0..3 {
         engine.view(n).on_change(move || bridge::poke(n));
     }

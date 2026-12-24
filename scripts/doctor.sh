@@ -37,6 +37,13 @@ if [[ -x "$adb" ]]; then
 fi
 nice "Android emulator" "[[ -x '$sdk/emulator/emulator' ]]" "sdkmanager emulator (release.sh starts one for bench.sh when no phone is attached)"
 
+step "Linux app"
+nice "cargo $(ver cargo --version)" "have cargo" "install Rust: https://rustup.rs"
+nice "docker" "docker info" "install Docker (build.sh linux and test.sh linux run in a container), or use FLUIDCAMERA_NATIVE=1"
+nice "Qt and GStreamer developer packages (only for dev.sh linux)" "pkg-config --exists Qt6Quick gstreamer-app-1.0" "see packaging/linux/Dockerfile"
+cams="$(ls /sys/class/video4linux 2>/dev/null | wc -l)"
+if (( cams )); then ok "camera devices: $cams"; else warn "no webcam connected (tests use made-up ones)"; soft=$((soft + 1)); fi
+
 step "Release tools"
 nice "jq $(ver jq --version)" "have jq" "install jq (status.sh, release-assets.sh, mockup-status.sh)"
 nice "gpg $(ver gpg --version)" "have gpg" "install GnuPG (signing and verify.sh)"

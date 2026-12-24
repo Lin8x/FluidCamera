@@ -1,4 +1,5 @@
 import QtQuick
+import FluidCamera
 
 Text {
     property real size: 14

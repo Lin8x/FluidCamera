@@ -1,4 +1,5 @@
 import QtQuick
+import FluidCamera
 import "Layout.js" as Layout
 
 // The tools: a row above the picture in narrow windows, a column beside it otherwise.

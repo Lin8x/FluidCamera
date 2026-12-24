@@ -1,4 +1,5 @@
 import QtQuick
+import FluidCamera
 import FluidCamera.Native
 import "Layout.js" as Layout
 

@@ -1,4 +1,5 @@
 import QtQuick
+import FluidCamera
 import QtQuick.Shapes
 import FluidCamera.Native
 import "Layout.js" as Layout
@@ -54,7 +55,6 @@ Item {
     Shape {
         anchors.fill: parent
         visible: Store.doc && !!Store.page
-        preferredRendererType: Shape.CurveRenderer
         ShapePath {
             strokeColor: Theme.cam
             strokeWidth: 4
@@ -93,7 +93,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 opacity: Store.rec && Store.rec.paused ? 0.3 : Store.seconds % 2 ? 0.5 : 1
             }
-            Text { text: badge.text; color: "white"; font { pixelSize: 13; weight: Font.DemiBold; features: { "tnum": 1 } } }
+            Text { text: badge.text; color: "white"; font { pixelSize: 13; weight: Font.DemiBold } }
         }
         Accessible.role: Accessible.StaticText
         Accessible.name: text

@@ -1,4 +1,5 @@
 import QtQuick
+import FluidCamera
 
 // The controls beside or below the picture: zoom, modes, the Photo and Video switch, and the shutter.
 Item {

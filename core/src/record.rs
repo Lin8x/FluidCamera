@@ -41,7 +41,7 @@ fn encoder(name: &str, kbps: u32, fps: i32) -> String {
     match name {
         "vah264enc" | "vah264lpenc" => format!("{name} bitrate={kbps} key-int-max={gop} ! h264parse"),
         "nvh264enc" => format!("{name} bitrate={kbps} gop-size={gop} ! h264parse"),
-        "x264enc" => format!("{name} bitrate={kbps} key-int-max={gop} speed-preset=superfast bframes=0 ! h264parse"),
+        "x264enc" => format!("{name} bitrate={kbps} key-int-max={gop} speed-preset=superfast bframes=0 rc-lookahead=5 sync-lookahead=0 threads=4 ! h264parse"),
         "openh264enc" => format!("{name} bitrate={} gop-size={gop} complexity=low rate-control=bitrate ! h264parse", kbps * 1000),
         _ => format!("vp8enc target-bitrate={} keyframe-max-dist={gop} deadline=1 cpu-used=8 threads=4 end-usage=vbr", kbps * 1000),
     }
@@ -154,7 +154,7 @@ impl Recorder {
             _ => ("mux.", "mux."),
         };
         let mut text = format!(
-            "{sink} appsrc name=v format=time max-buffers=16 max-bytes=0 leaky-type=downstream ! queue max-size-buffers=4 max-size-bytes=0 max-size-time=0 ! videoconvert n-threads=2 ! {} ! queue max-size-buffers=0 max-size-bytes=0 max-size-time=8000000000 ! {vpad} ",
+            "{sink} appsrc name=v format=time max-buffers=8 max-bytes=0 leaky-type=downstream ! queue max-size-buffers=4 max-size-bytes=0 max-size-time=0 ! videoconvert n-threads=2 ! {} ! queue max-size-buffers=0 max-size-bytes=0 max-size-time=8000000000 ! {vpad} ",
             encoder(enc, kbps(plan.size, out_fps), out_fps)
         );
         if plan.sound {

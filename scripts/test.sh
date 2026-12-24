@@ -9,12 +9,25 @@
 #                                    MainActivity, checks it is the resumed activity
 #                                    (adb shell dumpsys activity activities) and saves a screenshot
 #                                    in build/smoke/
+#   ./scripts/test.sh linux      only the Linux app: the core's tests (made-up cameras and sound, on a D-Bus of
+#                                their own) and the window tests: every shape from the mockup, resizing,
+#                                keyboard, background capture, closing while recording. Screenshots of each
+#                                shape go to build/shapes/
 # With several devices attached: ANDROID_SERIAL=<serial> ./scripts/test.sh --device
 . "$(dirname "$0")/_lib.sh"
-device=0
+device=0; linux=0
 for a in "$@"; do
-  case "$a" in --device) device=1 ;; -h|--help) usage; exit 0 ;; *) die "Unknown option: $a (see --help)" ;; esac
+  case "$a" in --device) device=1 ;; linux) linux=1 ;; -h|--help) usage; exit 0 ;; *) die "Unknown option: $a (see --help)" ;; esac
 done
+
+if (( linux )); then
+  step "Linux: core tests"
+  in_linux 'dbus-run-session -- cargo test --locked --workspace 2>&1 | grep -E "^(error|test result|failures)|panicked|FAILED" -A2; exit "${PIPESTATUS[0]}"' || die "core tests failed"
+  step "Linux: window tests"
+  in_linux 'cargo build --locked -q -p fluidcamera --features testing 2>/dev/null && linux/tests/run.sh linux/tests/window.py "${FC_TARGET:-target}/debug/fluidcamera" build/shapes' || die "window tests failed"
+  ok "Linux tests passed"
+  exit 0
+fi
 
 step "Unit tests"
 run ./gradlew --console=plain -q testDebugUnitTest

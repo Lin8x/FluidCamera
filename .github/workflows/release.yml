@@ -1,4 +1,4 @@
-# Runs when scripts/release.sh pushes a vX.Y.Z tag: builds and signs the APKs, writes latest.json,
+# Runs when scripts/release.sh pushes a vX.Y.Z tag: builds and signs the APKs and the Linux packages, writes latest.json,
 # SHA256SUMS and SHA256SUMS.asc, verifies them, and publishes the GitHub release.
 # Needs these secrets, stored once by ./scripts/keys.sh --publish: RELEASE_GPG_PRIVATE_KEY,
 # RELEASE_GPG_PASSPHRASE, ANDROID_KEYSTORE_B64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS.
@@ -63,6 +63,13 @@ jobs:
       - name: Remove the keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/release.p12"
+      - name: Build signed Linux packages
+        env:
+          RELEASE_GPG_PRIVATE_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
+          RELEASE_GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
+        run: |
+          rustup update stable --no-self-update && rustup default stable
+          ./scripts/build.sh linux --official
       - name: latest.json, SHA256SUMS and SHA256SUMS.asc
         env:
           RELEASE_GPG_PRIVATE_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}

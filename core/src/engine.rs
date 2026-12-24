@@ -240,17 +240,7 @@ impl Engine {
             })
             .ok()?;
         // Looking for cameras takes a moment; the window doesn't wait for it.
-        i.work(|i| {
-            let w = Arc::downgrade(i);
-            match Watch::start(move |d| {
-                if let Some(i) = w.upgrade() {
-                    i.devices(d);
-                }
-            }) {
-                Ok(w) => *i.watch.lock().unwrap() = Some(w),
-                Err(e) => eprintln!("cameras: {e:#}"),
-            }
-        });
+        i.work(|i| i.look_for_cameras());
         let i2 = i.clone();
         std::thread::spawn(move || {
             i2.push();
@@ -395,6 +385,20 @@ impl Inner {
 
     // ---- cameras ----
 
+    fn look_for_cameras(self: &Arc<Self>) {
+        let w = Arc::downgrade(self);
+        let old = self.watch.lock().unwrap().take();
+        drop(old);
+        match Watch::start(move |d| {
+            if let Some(i) = w.upgrade() {
+                i.devices(d);
+            }
+        }) {
+            Ok(w) => *self.watch.lock().unwrap() = Some(w),
+            Err(e) => eprintln!("cameras: {e:#}"),
+        }
+    }
+
     fn devices(self: &Arc<Self>, d: Devices) {
         {
             let mut s = self.st();
@@ -466,7 +470,25 @@ impl Inner {
         self.push();
     }
 
+    /// Some cameras (PipeWire's, for one) just go quiet when they are unplugged. A picture that stands still for
+    /// three seconds counts as lost, so that a recording is saved and the window doesn't show a frozen picture.
+    fn watchdog(self: &Arc<Self>, turn: u64, last: Arc<Mutex<Instant>>) {
+        let w = Arc::downgrade(self);
+        std::thread::spawn(move || {
+            loop {
+                std::thread::sleep(Duration::from_secs(1));
+                let Some(i) = w.upgrade().filter(|i| i.turn.load(SeqCst) == turn) else { break };
+                if last.lock().unwrap().elapsed() > Duration::from_secs(3) {
+                    eprintln!("camera: no pictures for three seconds");
+                    i.work(move |i| i.lost(Trouble::Failed, turn));
+                    break;
+                }
+            }
+        });
+    }
+
     fn open(self: &Arc<Self>, c: &Camera, q: &Quality, slot: usize, turn: u64) -> Result<Capture> {
+        let last = Arc::new(Mutex::new(Instant::now()));
         let (a, b) = (Arc::downgrade(self), Arc::downgrade(self));
         let first = AtomicBool::new(true);
         Capture::start(
@@ -477,9 +499,11 @@ impl Inner {
                 if slot == SECOND {
                     i.views[SECOND].set(Some(f));
                 } else if i.turn.load(SeqCst) == turn {
+                    *last.lock().unwrap() = Instant::now();
                     i.frame(f);
                     if first.swap(false, SeqCst) {
                         i.opened();
+                        i.watchdog(turn, last.clone());
                     }
                 }
             }),
@@ -540,6 +564,10 @@ impl Inner {
         self.push();
         if self.rec.lock().unwrap().is_some() {
             self.finish("camera");
+        }
+        // The list may not know yet that the camera is gone: make a new one.
+        if matches!(t, Trouble::None | Trouble::Failed) {
+            self.look_for_cameras();
         }
         // Another app may let go of it any time and nothing announces that, so look again while the
         // window is waiting for it.

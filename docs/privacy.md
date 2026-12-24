@@ -52,6 +52,14 @@ goes online unless you tap Check for updates (F-Droid builds can't go online at 
 Edit opens the photo in the editor app you choose; Share hands it to the app you choose. Those apps
 get the photo (with whatever details it carries) and follow their own privacy rules.
 
+## On Linux
+
+- Photos, scans and videos go to `FluidCamera` in your Pictures and Videos folders; background captures go to `~/.local/share/fluidcamera/background`. They are ordinary files: any app you run can open them, also when the captures lock is on. The lock only hides them inside FluidCamera.
+- The camera is off whenever its picture can't be seen and nothing records, for example while the window is minimised.
+- The camera's and computer's names stay out of photos unless you turn that off. Location is never saved.
+- Scanned pages wait in memory-backed storage only you can read, and are deleted when you save or quit.
+- The only network use is the update check. Copies from your system's package manager don't check at all.
+
 ## Backups
 
 FluidCamera opts out of Android's cloud backup and device-to-device transfer: its settings and

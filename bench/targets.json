@@ -5,5 +5,13 @@
   "frame_cpu_p50_ms": 16.7,
   "frame_cpu_p90_ms": 16.7,
   "memory_mb": 100,
-  "apk_mb_per_abi": 15
+  "apk_mb_per_abi": 15,
+  "linux": {
+    "start_ms": 1000,
+    "idle_cpu_percent": 0.5,
+    "preview_cpu_percent": 15,
+    "recording_cpu_percent": 60,
+    "memory_mb": 100,
+    "deb_mb": 20
+  }
 }

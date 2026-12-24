@@ -33,6 +33,10 @@ about you: it's a plain request to GitHub's public API.
 The in-app check relies on HTTPS, the checksum and the signing certificate. If you want to check
 the GPG signature on `SHA256SUMS` too, do it by hand: see [verify.md](verify.md).
 
+## On Linux
+
+The .deb, the AppImage and the tarball update from Settings › About and updates. FluidCamera checks once a day when you open it, and installs nothing before both checks pass: `SHA256SUMS` must carry a valid signature from the FluidCamera release key (built into the app), and the download must match its line there. The .deb is then installed through your system, which asks for your password. The new version opens next time. Copies from another package manager are updated by it.
+
 ## F-Droid and Obtainium
 
 FluidCamera notices how it was installed:

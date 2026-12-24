@@ -10,6 +10,8 @@
 #   ./scripts/build.sh fdroid                dist/FluidCamera-fdroid.apk: one APK built the way
 #                                            F-Droid builds it (-Pfdroid=true: no INTERNET
 #                                            permission, no updater)
+#   ./scripts/build.sh linux                 dist/FluidCamera-Linux-<arch>.deb, .AppImage and .tar.gz, built in a
+#                                            container (add --official to sign the program with the release key)
 #
 # In CI (ANDROID_KEYSTORE_PATH already set, plus ANDROID_KEYSTORE_PASSWORD or
 # ANDROID_KEYSTORE_PASSWORD_FILE) a release build is signed with that keystore; --official isn't needed.
@@ -19,14 +21,37 @@
 kind=debug; official=0
 for a in "$@"; do
   case "$a" in
-    debug|release|fdroid) kind="$a" ;;
+    debug|release|fdroid|linux) kind="$a" ;;
     --official) official=1 ;;
     -h|--help) usage; exit 0 ;;
     *) die "Unknown option: $a (see --help)" ;;
   esac
 done
-(( official )) && [[ "$kind" != release ]] && die "--official goes with release builds only."
+(( official )) && [[ "$kind" != release && "$kind" != linux ]] && die "--official goes with release and linux builds only."
 v="$(version)"
+
+if [[ "$kind" == linux ]]; then
+  step "Linux build $v"
+  mkdir -p dist
+  in_linux 'cargo build --locked --release -p fluidcamera && mkdir -p packaging/linux/out && cp "${FC_TARGET:-target}/release/fluidcamera" packaging/linux/out/'
+  sig=""
+  if (( official )); then
+    # The app shows "Matches the official FluidCamera key" after checking this signature of itself.
+    private_workdir
+    mkdir -m 700 "$WORK/gnupg"; key="$WORK/key.asc"; pass="$WORK/pass"
+    if [[ -n "${RELEASE_GPG_PRIVATE_KEY:-}" ]]; then printf '%s\n' "$RELEASE_GPG_PRIVATE_KEY" >"$key"; printf '%s' "${RELEASE_GPG_PASSPHRASE:-}" >"$pass"
+    else open_backup; key="$WORK/keys/release-key-SECRET.asc"; pass="$WORK/keys/gpg-passphrase.txt"; fi
+    sig=packaging/linux/out/fluidcamera.asc; rm -f "$sig"
+    sign() { gpg --homedir "$WORK/gnupg" --batch --quiet --yes --pinentry-mode loopback --passphrase-file "$pass" "$@"; }
+    sign --import "$key" 2>/dev/null || die "Couldn't import the release key."
+    sign --local-user "$(tr -d ' \n' <docs/release-key.fingerprint)" --armor --detach-sign --output "$sig" packaging/linux/out/fluidcamera || die "Signing failed."
+    ok "the program is signed with the release key"
+  fi
+  rm -f dist/FluidCamera-Linux-*
+  in_linux "packaging/linux/package.sh packaging/linux/out/fluidcamera dist $sig" | grep Linux
+  ok "linux build $v done"
+  exit 0
+fi
 
 if (( official )) && [[ -z "${ANDROID_KEYSTORE_PATH:-}" ]]; then
   step "Opening the official signing key"

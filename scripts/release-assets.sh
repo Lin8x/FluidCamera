@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Writes the release metadata next to the APKs from ./scripts/build.sh release.
+# Writes the release metadata next to the APKs and Linux packages from ./scripts/build.sh release and
+# ./scripts/build.sh linux.
 #
 #   ./scripts/release-assets.sh dist          latest.json and SHA256SUMS
 #   ./scripts/release-assets.sh dist --sign   also SHA256SUMS.asc, signed with the release key
 #
 # latest.json: version, tag, date, prerelease, release notes URL, the official APK certificate
-# SHA-256, and name/size/sha256 for every APK. SHA256SUMS: "<hash>  <name>" for every other release
+# SHA-256, and name/size/sha256 for every APK and Linux package. SHA256SUMS: "<hash>  <name>" for every other release
 # file (the APKs and latest.json), as sha256sum writes it.
 # Signing key: in CI from RELEASE_GPG_PRIVATE_KEY and RELEASE_GPG_PASSPHRASE; otherwise from the
 # encrypted key backup, opened into a private folder in memory that's wiped afterwards. The
@@ -24,15 +25,16 @@ fpr="$(tr -d ' \n' <docs/release-key.fingerprint)"
 cert="$(tr -d ' \n' <docs/android-signing-certificate.sha256)"
 sum() { if have sha256sum; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi; }
 
-apks=(); others=()
+apks=(); linux=(); others=()
 for f in "${RELEASE_FILES[@]}"; do
-  case "$f" in *.apk) apks+=("$f") ;; esac
+  case "$f" in *.apk) apks+=("$f") ;; FluidCamera-Linux-*) linux+=("$f") ;; esac
   [[ " ${RELEASE_SIGNATURE_FILES[*]} " == *" $f "* ]] || others+=("$f")
 done
 for f in "${apks[@]}"; do [[ -f "$dir/$f" ]] || die "$dir/$f is missing; run ./scripts/build.sh release first."; done
+for f in "${linux[@]}"; do [[ -f "$dir/$f" ]] || die "$dir/$f is missing; run ./scripts/build.sh linux --official first."; done
 
 step "latest.json"
-assets="$(for f in "${apks[@]}"; do
+assets="$(for f in "${apks[@]}" "${linux[@]}"; do
   jq -n --arg n "$f" --argjson s "$(wc -c <"$dir/$f" | tr -d ' ')" --arg h "$(sum "$dir/$f")" '{name: $n, size: $s, sha256: $h}'
 done | jq -s .)"
 jq -n --arg v "$v" --arg tag "$tag" --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \

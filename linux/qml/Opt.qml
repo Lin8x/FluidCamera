@@ -1,4 +1,5 @@
 import QtQuick
+import FluidCamera
 
 // One line in a list of choices.
 Tap {

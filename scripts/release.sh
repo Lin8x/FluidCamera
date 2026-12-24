@@ -128,6 +128,8 @@ if ! "$adb" devices 2>/dev/null | awk 'NR>1 && $2=="device"' | grep -q .; then
   fi
 fi
 act ./scripts/bench.sh
+act ./scripts/test.sh linux
+act ./scripts/bench.sh linux
 
 step "4. Version"
 cur="$(version)"
@@ -158,7 +160,7 @@ else
 fi
 
 step "6. Commit, tag and push"
-act git add VERSION CHANGELOG.md "$fl"
+act git add VERSION Cargo.toml Cargo.lock CHANGELOG.md "$fl"
 act git commit -S -m "chore(release): $tag"
 act git tag -s "$tag" -m "FluidCamera $new"
 act git push --atomic origin main "refs/tags/$tag"
@@ -178,6 +180,7 @@ if (( ci )); then
   fi
 else
   act ./scripts/build.sh release --official
+  act ./scripts/build.sh linux --official
   act ./scripts/release-assets.sh dist --sign
   act ./scripts/verify.sh dist
   files=(); for f in "${RELEASE_FILES[@]}"; do files+=("dist/$f"); done

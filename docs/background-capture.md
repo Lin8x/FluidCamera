@@ -95,6 +95,16 @@ Recording with the screen off uses much less battery than with it on, but the ca
 hard. Long recordings warm the phone up; Android may stop the camera if the phone gets too hot.
 The "stop at low battery" and "stop at low storage" options end the recording cleanly first.
 
+## On Linux
+
+Background capture runs with the window minimised. There is no service and no tray icon: closing the window quits FluidCamera, and asks first if something is recording.
+
+- **Start and stop:** in the window, from the taskbar icon's menu, with `fluidcamera --bg-video` or `--bg-photos`, or with a global shortcut (Settings › Shortcuts, where the desktop supports it).
+- **Always visible:** a notification stays while it runs, with Stop and Take photo. On X11 there is also a mini preview; Wayland doesn't let apps keep a window above others.
+- **Loop recording** keeps the newest half hour, in files of five minutes.
+- **It stops and saves by itself** at 100 MB free (after a warning at 1 GB), after the time you set, when the camera is unplugged, and when the computer goes to sleep. The computer is kept awake while recording; closing a laptop's lid still puts it to sleep.
+- A recording cut off by a crash still plays: files are written in short pieces.
+
 ## Limits
 
 - Some phone makers stop background apps aggressively. If recordings stop on their own, allow

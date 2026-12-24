@@ -1,4 +1,5 @@
 import QtQuick
+import FluidCamera
 
 // A settings line that is on or off.
 Tap {

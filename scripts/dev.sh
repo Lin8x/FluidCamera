@@ -3,12 +3,23 @@
 #
 #   ./scripts/dev.sh            ./gradlew installDebug, then start MainActivity
 #   ./scripts/dev.sh --logcat   the same, then follow the app's log (Ctrl+C stops the log)
+#   ./scripts/dev.sh linux      build and run the Linux app on this computer (needs the packages from
+#                               packaging/linux/Dockerfile, a Rust toolchain, and a webcam or --demo)
+#   ./scripts/dev.sh linux --demo   the same with two made-up cameras
 #
 # There is no command-line hot reload for Android. For instant UI changes, open the project in
 # Android Studio and use Compose Live Edit (Run the app, then edit a @Composable: it updates on the
 # phone as you type) and the Compose previews. Run this script again for everything else.
 # With several devices attached, pick one: ANDROID_SERIAL=<serial> ./scripts/dev.sh
 . "$(dirname "$0")/_lib.sh"
+if [[ "${1:-}" == linux ]]; then
+  pkg-config --exists Qt6Quick gstreamer-app-1.0 2>/dev/null || die "Qt or GStreamer developer packages are missing; see packaging/linux/Dockerfile"
+  if [[ "${2:-}" == --demo ]]; then
+    export FLUIDCAMERA_TEST_CAMERAS="Laptop webcam|Built in · 1080p at 30|$ROOT/linux/tests/scene-room.png|1920x1080@30;Desk camera|USB · 4K at 30, 1080p at 120|$ROOT/linux/tests/scene-desk.png|3840x2160@30,1920x1080@120"
+  fi
+  run cargo run -p fluidcamera
+  exit 0
+fi
 logcat=0
 for a in "$@"; do
   case "$a" in --logcat) logcat=1 ;; -h|--help) usage; exit 0 ;; *) die "Unknown option: $a (see --help)" ;; esac

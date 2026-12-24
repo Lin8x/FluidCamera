@@ -14,6 +14,7 @@
 #include <QtGui/QImageReader>
 #include <QtGui/QOpenGLContext>
 #include <QtGui/QPainter>
+#include <QtGui/QPalette>
 #include <QtGui/QStyleHints>
 #include <QtQml/QQmlApplicationEngine>
 #include <QtQml/QQmlContext>
@@ -24,16 +25,26 @@
 #endif
 
 Host::Host(QObject *parent) : QObject(parent) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, &Host::darkChanged);
+#else
+    connect(qGuiApp, &QGuiApplication::paletteChanged, this, &Host::darkChanged);
+#endif
 }
 bool Host::canFloat() const { return QGuiApplication::platformName() == QLatin1String("xcb") || qEnvironmentVariableIsSet("FLUIDCAMERA_FLOAT"); }
-bool Host::dark() const { return QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark; }
+bool Host::dark() const {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
+    return QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
+#else
+    return QGuiApplication::palette().window().color().lightness() < 128;
+#endif
+}
 bool Host::calm() const {
     // Plasma's animation speed (0 is off), or a plain wish through the environment.
     if (qEnvironmentVariableIsSet("FLUIDCAMERA_REDUCE_MOTION"))
         return true;
     QFile f(QStandardPaths::locate(QStandardPaths::GenericConfigLocation, QStringLiteral("kdeglobals")));
-    if (f.open(QIODevice::ReadOnly)) {
+    if (!f.fileName().isEmpty() && f.open(QIODevice::ReadOnly)) {
         for (const auto &l : f.readAll().split('\n'))
             if (l.startsWith("AnimationDurationFactor="))
                 return l.mid(24).trimmed().toDouble() == 0;
@@ -105,6 +116,7 @@ int32_t fc_run(int argc, char **argv, const char *version) {
     qmlRegisterSingletonType<Host>("FluidCamera.Native", 1, 0, "Host", [](QQmlEngine *, QJSEngine *) -> QObject * { return new Host; });
     QQmlApplicationEngine engine;
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
+    engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
     engine.load(QUrl(QStringLiteral("qrc:/qt/qml/FluidCamera/qml/Main.qml")));
 #ifdef FC_TESTING
     // Tests send lines of JavaScript, run in the window's own scope; the answer goes to standard output.

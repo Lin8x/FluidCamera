@@ -16,3 +16,4 @@ build/smoke/
 # Rust and Linux packaging
 target/
 packaging/linux/out/
+__pycache__/

@@ -60,5 +60,28 @@ open_backup() {
     | tar -C "$WORK/keys" -xf - || die "Couldn't open $b with the signing passphrase."
 }
 # The list of files every release has (shared by release.sh, release-assets.sh and status.sh).
-RELEASE_FILES=(FluidCamera.apk FluidCamera-arm64-v8a.apk FluidCamera-armeabi-v7a.apk FluidCamera-x86_64.apk latest.json SHA256SUMS SHA256SUMS.asc)
+RELEASE_FILES=(FluidCamera.apk FluidCamera-arm64-v8a.apk FluidCamera-armeabi-v7a.apk FluidCamera-x86_64.apk
+  FluidCamera-Linux-amd64.deb FluidCamera-Linux-amd64.AppImage FluidCamera-Linux-amd64.tar.gz latest.json SHA256SUMS SHA256SUMS.asc)
 RELEASE_SIGNATURE_FILES=(SHA256SUMS SHA256SUMS.asc)
+
+# ---- Linux ----
+# Rust and Qt work happens in a container (packaging/linux/Dockerfile), so nothing has to be installed and release
+# files are always built on the same system. FLUIDCAMERA_NATIVE=1 uses this computer's own tools instead.
+LINUX_BASE="${LINUX_BASE:-ubuntu:24.04}"
+linux_image() { echo "fluidcamera-build:${LINUX_BASE##*:}"; }
+in_linux() { # in_linux <command…>: runs it in the repository, as this user
+  if [[ -n "${FLUIDCAMERA_NATIVE:-}" ]]; then bash -c "$*"; return; fi
+  have docker || die "This needs Docker, or FLUIDCAMERA_NATIVE=1 with the packages from packaging/linux/Dockerfile."
+  local img; img="$(linux_image)"
+  if ! docker image inspect "$img" >/dev/null 2>&1 || [[ "$(docker image inspect -f '{{index .Config.Labels "from"}}' "$img")" != "$(sha256sum packaging/linux/Dockerfile | cut -c1-16)" ]]; then
+    step "Building the build container (once, a few minutes)"
+    docker build -q --build-arg BASE="$LINUX_BASE" --label "from=$(sha256sum packaging/linux/Dockerfile | cut -c1-16)" -t "$img" packaging/linux >/dev/null
+  fi
+  local cargo="${CARGO_HOME:-$HOME/.cargo}" rust="${RUSTUP_HOME:-$HOME/.rustup}" t="target/linux-${LINUX_BASE##*:}"
+  [[ -x "$cargo/bin/cargo" ]] || die "Rust isn't installed: https://rustup.rs"
+  mkdir -p "$t" "$cargo/registry"
+  docker run --rm --init --shm-size=1g -u "$(id -u):$(id -g)" -e HOME=/tmp/home -e CARGO_HOME=/tmp/cargo -e RUSTUP_HOME=/rustup \
+    -e PATH=/cargo-bin:/usr/lib/qt6/bin:/usr/bin:/bin -e CARGO_TARGET_DIR="/src/$t" -e CARGO_TERM_COLOR=never -e FC_TARGET="/src/$t" \
+    -v "$ROOT:/src" -v "$cargo/registry:/tmp/cargo/registry" -v "$cargo/bin:/cargo-bin:ro" -v "$rust:/rustup:ro" -w /src "$img" bash -c "$*"
+}
+LINUX_FILES=(FluidCamera-Linux-amd64.deb FluidCamera-Linux-amd64.AppImage FluidCamera-Linux-amd64.tar.gz)

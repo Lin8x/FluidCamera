@@ -1,4 +1,5 @@
 import QtQuick
+import FluidCamera
 import FluidCamera.Native
 import "Layout.js" as Layout
 
@@ -43,7 +44,6 @@ Rectangle {
             cache: false
             fillMode: Image.PreserveAspectFit
             source: d.page ? Host.url(d.page.file) : ""
-            retainWhileLoading: true
         }
         Item {
             id: edge

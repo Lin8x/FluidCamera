@@ -1125,6 +1125,7 @@ dependencies = [
  "cxx-qt-build",
  "cxx-qt-lib",
  "fluidcamera-core",
+ "libc",
  "serde_json",
 ]
 
