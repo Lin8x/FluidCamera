@@ -39,14 +39,18 @@ class UpdatesTest {
     }
 
     @Test fun parsesAGitHubRelease() {
-        val json = JSONObject("""{"tag_name":"v0.2.0","body":"Notes","prerelease":false,"draft":false,"html_url":"https://x",
-            "assets":[{"name":"FluidCamera.apk","browser_download_url":"https://d/FluidCamera.apk"},
-                      {"name":"FluidCamera-arm64-v8a.apk","browser_download_url":"https://d/arm"},
-                      {"name":"SHA256SUMS","browser_download_url":"https://d/sums"}]}""")
-        val r = Updates.parse(json, listOf("arm64-v8a"))!!
-        assertEquals("0.2.0", r.version); assertEquals("https://d/arm", r.apkUrl); assertEquals("https://d/sums", r.sumsUrl)
-        // No checksums, no update.
-        assertNull(Updates.parse(JSONObject("""{"tag_name":"v0.2.0","assets":[{"name":"FluidCamera.apk","browser_download_url":"u"}]}"""), listOf("x86_64")))
+        val base = "https://github.com/${BuildConfig.REPO}/releases/download/v0.2.0"
+        fun release(arm: String = "$base/FluidCamera-arm64-v8a.apk", size: Int = 4_000_000, sums: String = "SHA256SUMS") =
+            JSONObject("""{"tag_name":"v0.2.0","body":"Notes","prerelease":false,"draft":false,"html_url":"https://x",
+                "assets":[{"name":"FluidCamera.apk","size":5000000,"browser_download_url":"$base/FluidCamera.apk"},
+                          {"name":"FluidCamera-arm64-v8a.apk","size":$size,"browser_download_url":"$arm"},
+                          {"name":"$sums","size":400,"browser_download_url":"$base/$sums"}]}""")
+        val r = Updates.parse(release(), listOf("arm64-v8a"))!!
+        assertEquals("0.2.0", r.version); assertEquals("$base/FluidCamera-arm64-v8a.apk", r.apkUrl); assertEquals("$base/SHA256SUMS", r.sumsUrl)
+        // Only files from this repository's own release, with a real size, and never without checksums.
+        assertNull(Updates.parse(release(arm = "https://example.org/FluidCamera-arm64-v8a.apk"), listOf("arm64-v8a")))
+        assertNull(Updates.parse(release(size = 0), listOf("arm64-v8a")))
+        assertNull(Updates.parse(release(sums = "other.txt"), listOf("arm64-v8a")))
         assertNull(Updates.parse(JSONObject("""{"tag_name":"v0.2.0","draft":true,"assets":[]}"""), listOf("x86_64")))
     }
 
