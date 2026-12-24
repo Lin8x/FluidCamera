@@ -11,7 +11,7 @@ Needs Microsoft's lib.exe on the PATH; on Linux, for a look at the result, MinGW
 import glob, os, shutil, struct, subprocess, sys, tempfile, zipfile
 
 PLUGINS = """app audioconvert audioparsers audioresample audiotestsrc autodetect coreelements imagefreeze isomp4 jpeg level libav
-matroska mediafoundation multifile openh264 opus opusparse playback png typefindfunctions videoconvertscale videofilter
+matroska mediafoundation multifile opus opusparse playback png typefindfunctions videoconvertscale videofilter
 videoparsersbad videotestsrc volume vpx wasapi2""".split()
 # What the Rust crates link to: cargo's name for it, the DLL, and the names the linker is given.
 LINK = [("GLIB_2_0", "glib-2.0"), ("GOBJECT_2_0", "gobject-2.0"), ("GSTREAMER_1_0", "gstreamer-1.0"), ("GSTREAMER_BASE_1_0", "gstbase-1.0"),
@@ -62,8 +62,9 @@ def main(out):
         subprocess.run([sys.executable, "-m", "pip", "download", "-q", "--no-deps", "--only-binary=:all:", "--platform", "win_amd64", "--python-version", "3.12",
                         "--require-hashes", "-r", os.path.join(here, "gstreamer.txt"), "-d", tmp], check=True)
         libs, plugins = {}, {}
-        for w in glob.glob(os.path.join(tmp, "*.whl")):
-            z = zipfile.ZipFile(w)
+        # Closed before the folder is deleted, which Windows refuses otherwise.
+        wheels = [zipfile.ZipFile(w) for w in glob.glob(os.path.join(tmp, "*.whl"))]
+        for z in wheels:
             for n in z.namelist():
                 name = n.rsplit("/", 1)[-1]
                 if n.lower().endswith(".dll"):
@@ -84,6 +85,8 @@ def main(out):
                 if n in libs and n not in have:
                     have.add(n)
                     todo.append(put(dirs["bin"], libs[n]))
+        for z in wheels:
+            z.close()
     env = []
     for name, dll in LINK:
         d = os.path.join(dirs["link"], dll + ".def")
