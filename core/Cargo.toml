@@ -1,0 +1,37 @@
+[package]
+name = "fluidcamera-core"
+description = "FluidCamera's shared core: cameras, capture, recording, scanning, captures lock and updates. No UI types."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = "1"
+argon2 = "0.6"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+gio = { version = "0.22", features = ["v2_80"] }
+gst = { package = "gstreamer", version = "0.25", features = ["v1_24"] }
+gst-app = { package = "gstreamer-app", version = "0.25", features = ["v1_24"] }
+gst-video = { package = "gstreamer-video", version = "0.25", features = ["v1_24"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+libc = "0.2"
+lopdf = { version = "0.48", default-features = false }
+pgp = { version = "0.23", default-features = false }
+rand = "0.9"
+rqrr = "0.11"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+subtle = "2"
+trash = "5"
+ureq = { version = "3", default-features = false, features = ["rustls", "gzip"] }
+
+
+[dev-dependencies]
+qrcode = { version = "0.15", default-features = false }
+tempfile = "3"

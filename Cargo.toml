@@ -1,0 +1,24 @@
+# The shared Rust core and the Linux app. The Android app (app/) is a separate Gradle build.
+# This is its own workspace on purpose, so a Cargo.toml in a parent folder is never picked up.
+[workspace]
+resolver = "3"
+members = ["core"]
+
+[workspace.package]
+version = "0.5.0" # kept equal to VERSION by scripts/version.sh
+edition = "2024"
+rust-version = "1.92"
+license = "Apache-2.0"
+repository = "https://github.com/Lin8x/FluidCamera"
+
+[workspace.lints.clippy]
+chunks_exact_to_as_chunks = "allow"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "unwind"

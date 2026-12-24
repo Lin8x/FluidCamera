@@ -13,3 +13,6 @@ dist/
 bench/results/*.tmp
 # smoke test screenshots (scripts/test.sh --device); also covered by build/
 build/smoke/
+# Rust and Linux packaging
+target/
+packaging/linux/out/
