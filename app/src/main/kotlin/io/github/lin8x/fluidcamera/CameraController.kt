@@ -111,6 +111,8 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     var shutterTick by mutableIntStateOf(0)
     /** Bumped when the background defaults change, so the pills re-read them. */
     var bgVersion by mutableIntStateOf(0)
+    /** Bumped while pinching or double-tapping the preview, to show the zoom readout. */
+    var zoomHud by mutableIntStateOf(0)
 
     val video get() = category == Category.VIDEO
     val background get() = mode == Mode.BACKGROUND

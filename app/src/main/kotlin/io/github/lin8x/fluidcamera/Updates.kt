@@ -143,13 +143,13 @@ object Updates {
     suspend fun check(context: Context): Release? = withContext(Dispatchers.IO) {
         val prefs = Prefs.get(context)
         val abis = Build.SUPPORTED_ABIS.toList()
-        val best = if (prefs.beta) {
-            val arr = JSONArray(get("$API/releases?per_page=10"))
-            (0 until arr.length()).mapNotNull { parse(arr.getJSONObject(it), abis) }.maxWithOrNull { a, b -> if (newer(a.version, b.version)) 1 else -1 }
-        } else runCatching { parse(JSONObject(get("$API/releases/latest")), abis) }.getOrElse { e ->
-            // No release published yet: nothing to update to.
-            if (e.message == "HTTP 404") null else throw e
-        }
+        // The repo also publishes other platforms (Linux), so "latest" isn't trusted: look at recent releases and keep
+        // the ones that carry an APK for this phone and SHA256SUMS (parse() returns null otherwise).
+        val arr = JSONArray(get("$API/releases?per_page=30"))
+        val best = (0 until arr.length()).map { arr.getJSONObject(it) }
+            .filter { j -> prefs.beta || !j.optBoolean("prerelease") }
+            .mapNotNull { parse(it, abis) }
+            .maxWithOrNull { a, b -> if (newer(a.version, b.version)) 1 else -1 }
         prefs.lastCheck = System.currentTimeMillis()
         best?.takeIf { newer(it.version, BuildConfig.VERSION_NAME) }
     }

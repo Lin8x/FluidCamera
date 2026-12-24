@@ -108,12 +108,15 @@ fun openEditor(context: Context, uri: Uri, mime: String, pkg: String?) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReviewScreen(onBack: () -> Unit) {
+    var zoomedIn by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     var items by remember { mutableStateOf<List<Item>?>(null) }
     var reload by remember { mutableIntStateOf(0) }
     LaunchedEffect(reload) { items = withContext(Dispatchers.IO) { loadOwn(ctx) } }
     val list = items
     val pager = rememberPagerState { list?.size ?: 0 }
+    // A new photo always starts at fit, so paging works again.
+    androidx.compose.runtime.LaunchedEffect(pager.currentPage) { zoomedIn = false }
     var info by remember { mutableStateOf(false) }
     var editSheet by remember { mutableStateOf<Item?>(null) }
     val scope = rememberCoroutineScope()
@@ -140,8 +143,9 @@ fun ReviewScreen(onBack: () -> Unit) {
                     Spacer(Modifier.height(10.dp))
                     Text(stringResource(R.string.no_photos_yet), color = Color.White.copy(alpha = .7f))
                 }
-                else -> HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1, key = { list[it].uri.toString() }) { page ->
-                    Page(list[page])
+                // Swiping to the next photo only at fit; while zoomed in, a drag looks around the photo instead.
+                else -> HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1, userScrollEnabled = !zoomedIn, key = { list[it].uri.toString() }) { page ->
+                    Page(list[page]) { z -> if (page == pager.currentPage) zoomedIn = z }
                 }
             }
         }
@@ -210,7 +214,7 @@ fun ReviewScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun Page(item: Item) {
+private fun Page(item: Item, onZoomed: (Boolean) -> Unit = {}) {
     val ctx = LocalContext.current
     val px = (LocalConfiguration.current.screenWidthDp * ctx.resources.displayMetrics.density).toInt()
     val bmp by produceState<Bitmap?>(null, item.uri) {
@@ -226,7 +230,20 @@ private fun Page(item: Item) {
         }
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        bmp?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
+        // Pinch, drag and double-tap to zoom; a sharper copy loads once you zoom in.
+        bmp?.let { b ->
+            ZoomableImage(b, Modifier.fillMaxSize(), sharper = if (item.video) null else ({
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        ImageDecoder.decodeBitmap(ImageDecoder.createSource(ctx.contentResolver, item.uri)) { d, info, _ ->
+                            val s = info.size
+                            val f = (4096f / maxOf(s.width, s.height)).coerceAtMost(1f)
+                            d.setTargetSize((s.width * f).toInt().coerceAtLeast(1), (s.height * f).toInt().coerceAtLeast(1))
+                        }
+                    }.getOrNull()
+                }
+            }), onZoomed = onZoomed)
+        }
         if (item.video) Box(Modifier.size(72.dp).clip(CircleShape).background(Color(0x88000000)).clickable {
             runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(item.uri, "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
         }, contentAlignment = Alignment.Center) { Icon(Icons.Filled.PlayArrow, stringResource(R.string.play), tint = Color.White, modifier = Modifier.size(40.dp)) }

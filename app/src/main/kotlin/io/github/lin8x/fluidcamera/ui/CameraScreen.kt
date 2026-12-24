@@ -377,6 +377,11 @@ private fun Viewfinder(c: CameraController, bgRunning: Boolean, onBgSettings: ()
     val view = LocalView.current
     val density = LocalDensity.current
     var focus by remember { mutableStateOf<Offset?>(null) }
+    var lastTap by remember { mutableLongStateOf(0L) }
+    var lastTapAt by remember { mutableStateOf(Offset.Zero) }
+    // The zoom value, big and clear, while you pinch or double-tap.
+    var hudOn by remember { mutableStateOf(false) }
+    LaunchedEffect(c.zoomHud) { if (c.zoomHud > 0) { hudOn = true; delay(900); hudOn = false } }
     var focusAt by remember { mutableLongStateOf(0L) }
     val flash = remember { Animatable(0f) }
     LaunchedEffect(c.shutterTick) { if (c.shutterTick > 0) { flash.snapTo(.85f); flash.animateTo(0f, tween(220)) } }
@@ -411,6 +416,7 @@ private fun Viewfinder(c: CameraController, bgRunning: Boolean, onBgSettings: ()
                             if (z != 1f) {
                                 val before = c.zoom
                                 c.zoomTo(Zoom.snap(c.zoom * z, Zoom.stops(c.info.minZoom, c.lensFront)))
+                                c.zoomHud++
                                 if (Zoom.notch(Zoom.toDial(before, c.info.minZoom, c.zoomMax())) != Zoom.notch(Zoom.toDial(c.zoom, c.info.minZoom, c.zoomMax()))) view.tick()
                             }
                             ev.changes.forEach { it.consume() }
@@ -419,6 +425,13 @@ private fun Viewfinder(c: CameraController, bgRunning: Boolean, onBgSettings: ()
                     val slop = with(density) { 64.dp.toPx() }
                     if (!pinch && abs(dx) < with(density) { 12.dp.toPx() }) {
                         val pv = c.previewView ?: return@awaitEachGesture
+                        val now = SystemClock.uptimeMillis()
+                        // Double-tap: jump between 1× and 2×. A single tap focuses there.
+                        if (now - lastTap < 300 && (down.position - lastTapAt).getDistance() < with(density) { 48.dp.toPx() }) {
+                            c.zoomTo(if (c.zoom < 1.5f) 2f else 1f); c.zoomHud++; view.tick(); lastTap = 0L
+                            return@awaitEachGesture
+                        }
+                        lastTap = now; lastTapAt = down.position
                         c.rig.focus(pv.meteringPointFactory.createPoint(down.position.x, down.position.y))
                         focus = down.position; focusAt = SystemClock.uptimeMillis(); view.tick()
                     } else if (!pinch && swipeEnabled && abs(dx) > slop) {
@@ -466,6 +479,8 @@ private fun Viewfinder(c: CameraController, bgRunning: Boolean, onBgSettings: ()
             Pill(stringResource(notice), Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
         }
         if (c.recording) RecBadge(c.recordStart, Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
+        if (hudOn) Text(Zoom.label(c.zoom), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = .5f)).padding(horizontal = 16.dp, vertical = 6.dp))
         if (!c.dual) FrameChip(c, Modifier.align(Alignment.TopEnd).padding(8.dp))
         if (c.countdown > 0) Text(c.countdown.toString(), color = Color.White, fontSize = 96.sp, fontWeight = FontWeight.Light, modifier = Modifier.align(Alignment.Center))
         if (c.torch && c.info.torchLevels > 1 && !c.background) TorchSlider(c, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
