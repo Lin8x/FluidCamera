@@ -176,8 +176,14 @@ class CameraRig(private val context: Context) {
     private val extCache = HashMap<Pair<Int, Boolean>, Boolean>()
 
     /** Whether the phone offers an extension mode (asked once per mode and lens, then remembered). */
-    suspend fun extensionAvailable(mode: Int, front: Boolean): Boolean = extCache.getOrPut(mode to front) {
-        runCatching { extensionsManager()?.isExtensionAvailable(selector(front), mode) == true }.getOrDefault(false)
+    suspend fun extensionAvailable(mode: Int, front: Boolean): Boolean {
+        extCache[mode to front]?.let { return it }
+        val m = extensionsManager() ?: return false // not known yet: ask again next time
+        val yes = try { m.isExtensionAvailable(selector(front), mode) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { return false }
+        extCache[mode to front] = yes
+        return yes
     }
 
     /** True if this phone can run the front and back cameras at once (CameraX concurrent camera). */
@@ -509,6 +515,7 @@ class CameraRig(private val context: Context) {
         else if (session != null) runCatching { p.unbind(session!!) }.onFailure { p.unbind(*bound.toTypedArray()) }
         else if (bound.isNotEmpty()) p.unbind(*bound.toTypedArray())
         session = null; slowMoOn = false; rawOn = false
+        zoomGen++ // drop any zoom still queued for the camera that's going away
         bound = emptyList()
         camera = null; concurrent = null; imageCapture = null; imageCapture2 = null; videoCapture = null
         headless = null; dualLowered = null
@@ -520,18 +527,27 @@ class CameraRig(private val context: Context) {
     }
 
     /** Sets the zoom; returns the clamped value. Past the camera's maximum the rest is a centre crop (photos only). */
-    fun setZoom(z: Float): Float {
+    /**
+     * Sets the zoom; returns the clamped value. [gesture]: from a pinch or the dial, where many events arrive per
+     * frame, so the camera gets at most one request per display frame. Everything else (rebinds, the background
+     * service with the screen off, buttons) sets it at once.
+     */
+    fun setZoom(z: Float, gesture: Boolean = false): Float {
         val cam = camera ?: return z
         val max = Zoom.dialMax(info.maxZoom, config.video)
         val v = z.coerceIn(info.minZoom, max)
         val (camZ, crop) = Zoom.split(v, info.maxZoom)
-        // A pinch sends many events per frame; the camera gets at most one zoom request per display frame.
-        pendingZoom = camZ
-        if (!zoomPosted) {
-            zoomPosted = true
-            android.view.Choreographer.getInstance().postFrameCallback {
-                zoomPosted = false
-                camera?.cameraControl?.setZoomRatio(pendingZoom)
+        if (!gesture) cam.cameraControl.setZoomRatio(camZ)
+        else {
+            pendingZoom = camZ
+            if (!zoomPosted) {
+                zoomPosted = true
+                val gen = zoomGen
+                android.view.Choreographer.getInstance().postFrameCallback {
+                    zoomPosted = false
+                    // Only for the camera it was meant for: a lens switch or rebind in between drops it.
+                    if (gen == zoomGen) camera?.cameraControl?.setZoomRatio(pendingZoom)
+                }
             }
         }
         extraCrop = crop; zoom = v
@@ -539,6 +555,7 @@ class CameraRig(private val context: Context) {
     }
     private var pendingZoom = 1f
     private var zoomPosted = false
+    private var zoomGen = 0
 
     /** Waits (up to 3 s) until the camera is open, so the first capture doesn't race the camera starting. */
     suspend fun awaitOpen() {

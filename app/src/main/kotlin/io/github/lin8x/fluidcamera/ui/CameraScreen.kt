@@ -418,7 +418,7 @@ private fun Viewfinder(c: CameraController, bgRunning: Boolean, onBgSettings: ()
                             val z = ev.calculateZoom()
                             if (z != 1f) {
                                 val before = c.zoom
-                                c.zoomTo(Zoom.snap(c.zoom * z, Zoom.stops(c.info.minZoom, c.lensFront)))
+                                c.zoomTo(Zoom.snap(c.zoom * z, Zoom.stops(c.info.minZoom, c.lensFront)), gesture = true)
                                 c.zoomHud++
                                 if (Zoom.notch(Zoom.toDial(before, c.info.minZoom, c.zoomMax())) != Zoom.notch(Zoom.toDial(c.zoom, c.info.minZoom, c.zoomMax()))) view.tick()
                             }
@@ -628,7 +628,7 @@ private fun ZoomBar(c: CameraController, rot: Float) {
             val before = c.zoom
             val t0 = raw
             raw = (raw - dx / (size.width * 2.5f)).coerceIn(0f, 1f)
-            c.zoomTo(Zoom.snap(Zoom.fromDial(raw, min, max), stops))
+            c.zoomTo(Zoom.snap(Zoom.fromDial(raw, min, max), stops), gesture = true)
             val hitStop = stops.any { it == c.zoom } && before != c.zoom
             if (hitStop) view.tick(strong = true)
             else if (Zoom.notch(t0) != Zoom.notch(raw)) view.tick()

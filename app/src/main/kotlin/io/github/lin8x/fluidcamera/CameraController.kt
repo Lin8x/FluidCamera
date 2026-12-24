@@ -192,6 +192,7 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     }
 
     fun onPause() {
+        flushBgZoom()
         orientation.disable()
         if (recording) { if (mode == Mode.TIMELAPSE) stopTimelapse() else rig.stopVideo() }
         if (bursting) stopBurst()
@@ -231,6 +232,7 @@ class CameraController(private val context: Context, private val owner: Lifecycl
 
     /** Binds the camera for the current mode (or releases it while background capture has it). */
     fun rebind() {
+        flushBgZoom()
         bindJob?.cancel()
         bindJob = owner.lifecycleScope.launch {
             val pv = previewView ?: return@launch
@@ -289,23 +291,33 @@ class CameraController(private val context: Context, private val owner: Lifecycl
         }
     }
 
-    fun zoomTo(z: Float) {
-        val v = rig.setZoom(z)
+    fun zoomTo(z: Float, gesture: Boolean = false) {
+        val v = rig.setZoom(z, gesture)
         zoom = v
         extraCrop = rig.extraCrop
         if (background) {
+            // Saved once the pinch settles; the kind and value are fixed now, and flushBgZoom() saves at once
+            // whenever something is about to read the defaults (starting a capture, switching, leaving the app).
+            bgZoomPending = bgKind to v
             bgZoomSave?.cancel()
-            bgZoomSave = owner.lifecycleScope.launch {
-                delay(400)
-                val d = prefs.bg(bgKind)
-                if (d.usesCamera && kotlin.math.abs(d.zoom - v) > 0.001f) { prefs.setBg(d.copy(zoom = v)); bgVersion++ }
-            }
+            bgZoomSave = owner.lifecycleScope.launch { delay(400); flushBgZoom() }
         }
     }
     private var bgZoomSave: Job? = null
+    private var bgZoomPending: Pair<BgKind, Float>? = null
+
+    /** Saves a Background zoom that's still waiting, right now. */
+    fun flushBgZoom() {
+        bgZoomSave?.cancel(); bgZoomSave = null
+        val (k, v) = bgZoomPending ?: return
+        bgZoomPending = null
+        val d = prefs.bg(k)
+        if (d.usesCamera && kotlin.math.abs(d.zoom - v) > 0.001f) { prefs.setBg(d.copy(zoom = v)); bgVersion++ }
+    }
 
     /** The background pills changed a default: show the new camera and zoom in the preview. */
     fun bgDefaultsChanged(cameraChanged: Boolean) {
+        flushBgZoom()
         bgVersion++
         Surfaces.refresh(context)
         if (cameraChanged) rebind() else { val d = prefs.bg(bgKind); rig.setZoom(d.zoom).let { zoom = it; extraCrop = rig.extraCrop } }
@@ -336,6 +348,7 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     }
 
     fun flip() {
+        flushBgZoom()
         if (recording) return
         front = !front
         zoom = 1f
@@ -344,6 +357,7 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     }
 
     fun selectCategory(c: Category) {
+        flushBgZoom()
         if (recording || c == category) return
         category = c
         prefs.lastCategory = if (c == Category.VIDEO) "video" else "photo"
@@ -358,6 +372,7 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     var onNeedBgUnlock: (() -> Unit)? = null
 
     fun selectMode(m: Mode) {
+        flushBgZoom()
         if (recording || m == mode) return
         if (m == Mode.BACKGROUND && prefs.lockBgMode && !Lock.isOpen(context, LockArea.BACKGROUND)) { onNeedBgUnlock?.invoke(); return }
         if (m == Mode.BACKGROUND) bgRevealed = true
@@ -532,6 +547,7 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     }
 
     fun startBackground(kind: BgKind, onNeedMic: () -> Unit, onNeedNotifications: () -> Unit) {
+        flushBgZoom() // the service reads the saved zoom straight away
         Diag.log(context, "app: start $kind from the camera screen")
         val d = prefs.bg(kind)
         if (d.usesCamera && !granted(Manifest.permission.CAMERA)) return

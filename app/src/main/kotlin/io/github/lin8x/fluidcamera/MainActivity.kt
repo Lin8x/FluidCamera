@@ -246,6 +246,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        camera.flushBgZoom()
         // Leaving FluidCamera (another app, home, or the screen turning off) locks everything again.
         if (camera.sentToSettings) return
         Lock.lockAll()
