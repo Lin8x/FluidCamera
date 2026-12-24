@@ -1,0 +1,18 @@
+{
+  "name": "linux",
+  "title": "FluidCamera for Linux: camera, background capture, captures, scans, settings, lock",
+  "artifact": "https://claude.ai/artifact/PvEpEFVeRat13uHSJE5QSG",
+  "status": "approved",
+  "approved": "2026-12-23",
+  "approved_version": "v1 (artifact version 1798067439-04fb)",
+  "approved_commit": null,
+  "sources": [],
+  "notes": [
+    "Dan asked for a Linux version on 2026-12-23, replacing the Android-only decision of 2026-12-09.",
+    "v1 (artifact version 1798067439-04fb) approved by Dan on 2026-12-23 (\"Looks good!\").",
+    "Layouts follow the window's width and height, with the Android app's breakpoints (600, 840, 1200 wide; 480, 360 high).",
+    "Screen light replaces flash and torch. Global shortcuts replace volume keys. Taskbar quick actions replace the widget and tiles.",
+    "No tray icon. Closing quits; closing while recording asks first. Background capture runs minimised with a notification and mini preview.",
+    "Portrait is left out for now. Slow motion shows only for cameras with 120 fps or more."
+  ]
+}
