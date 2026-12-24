@@ -1,0 +1,43 @@
+# Downloads the newest release the way a person does and tries it on Windows: the README's PowerShell command, then the
+# installer and the zip. Run it after a release: Actions, "Published Windows version", Run workflow.
+name: Published Windows version
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [install.ps1, .github/workflows/windows-published.yml]
+
+permissions:
+  contents: read
+
+defaults:
+  run: { shell: pwsh }
+
+jobs:
+  try:
+    name: The published downloads work
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: The README's command, in the PowerShell that comes with Windows
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          irm https://raw.githubusercontent.com/Lin8x/FluidCamera/main/install.ps1 | iex | Tee-Object -Variable said
+          if (-not ($said -match 'signature is from the FluidCamera release key')) { throw 'The signature was not checked' }
+          $app = "$env:LOCALAPPDATA\Programs\FluidCamera"
+          $version = (& "$app\FluidCamera.exe" --version | Out-String).Trim(); $version
+          if ($version -ne "FluidCamera $((Get-Content VERSION -Raw).Trim())") { throw 'Not the version in VERSION' }
+          Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
+      - name: Download from the latest release
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          foreach ($f in 'SHA256SUMS', 'FluidCamera-Windows-x64.exe', 'FluidCamera-Windows-x64.zip') {
+            Invoke-WebRequest "https://github.com/Lin8x/FluidCamera/releases/latest/download/$f" -OutFile "dist\$f"
+          }
+          foreach ($f in Get-ChildItem dist\FluidCamera-*) {
+            if (-not (Select-String -Path dist\SHA256SUMS -SimpleMatch "$((Get-FileHash $f).Hash.ToLower())  $($f.Name)")) { throw "$($f.Name) doesn't match its checksum" }
+          }
+      - name: They install, work, update and can be removed
+        run: packaging\windows\check.ps1 -Dir dist -Shots shots
