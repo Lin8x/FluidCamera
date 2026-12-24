@@ -84,20 +84,29 @@ pub fn run() -> bool {
     say("video encoder", Ok(best_encoder((640, 360), 30).into()));
     let one = record(&dir, "check", None);
     if let Ok(f) = &one {
-        say("a recording's length and picture", peek(f).and_then(|(l, p)| {
-            ensure!((0.8..2.0).contains(&l.as_secs_f64()) && p.w == 640, "{l:?}, {}×{}", p.w, p.h);
-            Ok(format!("{:.1} s", l.as_secs_f64()))
-        }));
-        say("playing it with sound", play(f).and_then(|l| {
-            ensure!(l > 0.1, "it is silent");
-            Ok(format!("loudness {l:.2}"))
-        }));
+        say(
+            "a recording's length and picture",
+            peek(f).and_then(|(l, p)| {
+                ensure!((0.8..2.0).contains(&l.as_secs_f64()) && p.w == 640, "{l:?}, {}×{}", p.w, p.h);
+                Ok(format!("{:.1} s", l.as_secs_f64()))
+            }),
+        );
+        say(
+            "playing it with sound",
+            play(f).and_then(|l| {
+                ensure!(l > 0.1, "it is silent");
+                Ok(format!("loudness {l:.2}"))
+            }),
+        );
     }
     say("recording with sound", one.map(|f| f.extension().unwrap_or_default().to_string_lossy().into_owned()));
-    say("loop recording", record(&dir, "loop", Some((300, 2))).and_then(|f| play(&f)).and_then(|l| {
-        ensure!(l > 0.1, "it is silent");
-        Ok("plays".into())
-    }));
+    say(
+        "loop recording",
+        record(&dir, "loop", Some((300, 2))).and_then(|f| play(&f)).and_then(|l| {
+            ensure!(l > 0.1, "it is silent");
+            Ok("plays".into())
+        }),
+    );
     say("photos", crate::photo::jpeg(&Rgb::new(64, 64, [200, 100, 50]), 90, None).map(|j| format!("{} bytes", j.len())));
     let _ = std::fs::remove_dir_all(&dir);
     good

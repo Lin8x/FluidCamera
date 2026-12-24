@@ -15,6 +15,7 @@
 #  4. writes the version to VERSION
 #  5. CHANGELOG.md with git-cliff, the release notes for just this version, and the F-Droid
 #     changelog (fastlane/metadata/android/en-US/changelogs/<versionCode>.txt)
+#     docs/release-notes/X.Y.Z.md, when there is one, goes on top of the release notes.
 #  6. signed commit "chore(release): vX.Y.Z" on main, signed annotated tag, pushes main and the tag
 #  7. if the signing secrets are on GitHub: watches the Release workflow for the tag (gh run
 #     watch), then checks the published release with verify.sh --release.
@@ -41,7 +42,7 @@ cleanup() {
   if [[ -n "$emu_pid" ]]; then
     "$(adb_bin)" -s "$emu_serial" emu kill >/dev/null 2>&1 || kill "$emu_pid" 2>/dev/null || true
   fi
-  (( dry )) && [[ -n "$notes" ]] && rm -f "$notes"
+  (( dry )) && [[ -n "$notes" ]] && rm -f "$notes" "$notes.all"
   # A dry run always ends with status.sh, even when it stopped early.
   if (( dry && ! status_done )); then echo; step "Status"; ./scripts/status.sh || true; fi
 }
@@ -148,6 +149,8 @@ act ./scripts/version.sh "$new"
 step "5. Changelog and release notes"
 if (( dry )); then notes="$(mktemp)"; else mkdir -p build; notes="build/release-notes-$tag.md"; fi
 git cliff --unreleased --tag "$tag" --strip header >"$notes" 2>/dev/null || die "git-cliff couldn't write the release notes."
+# A few words in front of the list of commits, written by hand for releases that need them.
+if [[ -f "docs/release-notes/$new.md" ]]; then cat "docs/release-notes/$new.md" "$notes" >"$notes.all" && mv "$notes.all" "$notes"; fi
 sed 's/^/    /' "$notes" | head -40
 act git cliff --tag "$tag" -o CHANGELOG.md
 IFS=. read -r ma mi pa <<<"${new%%-*}"; code=$((ma * 10000 + mi * 100 + pa))

@@ -53,7 +53,7 @@ C
 
 # Libraries every Linux desktop has, or that must match its drivers and sound server (from the AppImage excludelist).
 # libOpenGL is included: it only hands calls on to the system's libGLdispatch, and not every desktop has it.
-skip='^(ld-linux.*|lib(c|m|dl|rt|pthread|resolv|util|nsl|anl|BrokenLocale)\.so.*|libstdc\+\+\.so.*|libgcc_s\.so.*|libGL.*|libEGL.*|libGLX.*|libGLdispatch.*|libGLESv2.*|libgbm.*|libdrm.*|libva.*|libvdpau.*|libX11\.so.*|libX11-xcb.*|libxcb\.so.*|libwayland-.*|libasound.*|libpipewire.*|libjack.*|libfontconfig.*|libfreetype.*|libharfbuzz\.so.*|libz\.so.*|libexpat.*|libgpg-error.*|libp11-kit.*|libuuid.*|libudev.*|libsystemd.*|libdbus-1.*)$'
+skip='^(ld-linux.*|lib(c|m|dl|rt|pthread|resolv|util|nsl|anl|BrokenLocale)\.so.*|libstdc\+\+\.so.*|libgcc_s\.so.*|libGL.*|libEGL.*|libGLX.*|libGLdispatch.*|libGLESv2.*|libgbm.*|libdrm.*|libva.*|libvdpau.*|libX11\.so.*|libX11-xcb.*|libxcb\.so.*|libwayland-.*|libasound.*|libpipewire.*|libjack.*|libfontconfig.*|libfreetype.*|libharfbuzz\.so.*|libz\.so.*|libexpat.*|libgpg-error.*|libuuid.*|libudev.*|libsystemd.*|libdbus-1.*)$'
 bundle() { # a self-contained tree in $1
   local d="$1" l; l="$(dirname "$(gcc -print-file-name=libQt6Core.so.6)")"; l="$(realpath "$l")"
   local qt="$l/qt6" gst="$l/gstreamer-1.0"

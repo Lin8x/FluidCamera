@@ -1,0 +1,4 @@
+- Zoom into your photos when you look at them
+- Clearer zoom while taking photos
+- Background recording: checking the free space no longer holds up the app
+- FluidCamera now also runs on Linux: see github.com/Lin8x/FluidCamera
