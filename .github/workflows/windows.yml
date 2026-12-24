@@ -1,0 +1,65 @@
+# The Windows app: lint, tests and packages. Started by hand while the app is being ported.
+name: Windows
+on:
+  workflow_dispatch:
+    inputs:
+      patch:
+        description: "Changes to try on top of main without committing them: git diff --binary | xz | base64 -w0"
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+defaults:
+  run: { shell: pwsh }
+
+jobs:
+  windows:
+    name: Windows app (lint, tests, packages)
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env: { CARGO_TERM_COLOR: never }
+    steps:
+      - uses: actions/checkout@v7
+      - name: Changes to try
+        if: inputs.patch
+        shell: bash
+        env: { PATCH: "${{ inputs.patch }}" }
+        run: printf '%s' "$PATCH" | base64 -d | xz -d | git apply --binary --whitespace=nowarn && git status --short
+      - name: Newest stable Rust
+        run: rustup update stable --no-self-update; rustup default stable; rustup component add clippy
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+            !target/windows/package
+          key: windows-${{ hashFiles('Cargo.lock') }}
+          restore-keys: windows-
+      - uses: jurplel/install-qt-action@v4
+        with: { version: "6.10.*", arch: win64_msvc2022_64, modules: qtshadertools, cache: true }
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: What this machine has
+        run: |
+          qmake -query QT_VERSION; rustc -V
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption, BuildNumber
+          Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe", "$env:SystemRoot\System32\mfplat.dll" -ErrorAction Ignore | Select-Object FullName
+      - name: GStreamer
+        run: scripts\windows.ps1 setup
+      - name: Lint
+        run: scripts\windows.ps1 lint
+      - name: Tests
+        run: scripts\windows.ps1 test
+      - name: Build and package
+        if: ${{ !cancelled() }}
+        run: scripts\windows.ps1 build
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: windows-packages, path: dist/FluidCamera-Windows-*, retention-days: 14, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: windows-shapes, path: build/shapes/, retention-days: 14, if-no-files-found: ignore }
