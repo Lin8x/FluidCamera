@@ -1,0 +1,20 @@
+{
+  "metric": "frame_cpu_p90_ms",
+  "target": 16.7,
+  "accepted_up_to": 41,
+  "measured": {
+    "v0.5.0": [
+      38.3,
+      38.2
+    ],
+    "0.6.0": [
+      38.9,
+      38.2,
+      39.8,
+      38.6
+    ]
+  },
+  "where": "Android emulator (API 35, x86_64), software graphics; no real phone measured. Traces: the time is mostly spent waiting for the emulator's graphics",
+  "accepted_by": "On 2026-12-24 at 13:55 UTC the maintainer chose \"Release now\" on the question \"Release v0.6.0 now, though one Android speed check fails?\". The option read: \"Android and Linux go out with this one check over its limit, and the release notes say so. This is a one-time exception.\"",
+  "follow_up": "Bring it back under 16.7 ms in the next version"
+}

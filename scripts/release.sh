@@ -128,7 +128,7 @@ if ! "$adb" devices 2>/dev/null | awk 'NR>1 && $2=="device"' | grep -q .; then
     ok "$avd is running"
   fi
 fi
-act ./scripts/bench.sh
+FLUIDCAMERA_RELEASING="${want#v}" act ./scripts/bench.sh
 act ./scripts/test.sh linux
 act ./scripts/bench.sh linux
 

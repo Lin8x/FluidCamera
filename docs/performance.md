@@ -58,6 +58,10 @@ has been measured yet.
 | APK size, each processor type | < ~15 MB | 4.1 MB (universal 4.3 MB) |
 | APK size, universal | n/a | TBD | n/a |
 
+### Accepted exceptions
+
+A release can go out with one number over its limit only if the maintainer accepts it for that version, in `bench/exceptions/<version>.json`. The number is still measured, reported as over the limit and capped, and every other limit applies. So far: 0.6.0 (`frame_cpu_p90_ms`, up to 41 ms on the emulator).
+
 ## Linux
 
 Measured with `./scripts/bench.sh linux` on 2026-12-23: Kubuntu 26.04, Ryzen 5 9600X with its built-in graphics, a made-up 1080p camera at 30 frames a second. No real webcam has been measured yet.

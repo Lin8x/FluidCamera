@@ -80,6 +80,9 @@ fi
 
 [[ -f "$out" ]] || die "No results yet: run ./scripts/bench.sh"
 step "Results ($(jq -r .device "$out")$(jq -r 'if .emulator then ", emulator" else "" end' "$out"))"
+# An exception the maintainer accepted for one release: bench/exceptions/<version>.json names one number, the
+# highest value accepted for it, and who accepted it when. It counts only while release.sh makes exactly that version.
+exc="bench/exceptions/${FLUIDCAMERA_RELEASING:-none}.json"
 last="$(ls bench/results/v*.json 2>/dev/null | sort -V | tail -1 || true)"
 fail=0
 for k in cold_start_ms warm_start_ms frame_cpu_p50_ms frame_cpu_p90_ms memory_mb apk_mb_per_abi; do
@@ -88,7 +91,10 @@ for k in cold_start_ms warm_start_ms frame_cpu_p50_ms frame_cpu_p90_ms memory_mb
   limit="$(awk -v t="$t" 'BEGIN{print t*1.2}')"
   prev=""; [[ -n "$last" ]] && prev="$(jq -r ".$k // empty" "$last")"
   line="$k = $v (target $t${prev:+, last release $prev})"
-  if awk -v v="$v" -v l="$limit" 'BEGIN{exit !(v>l)}'; then echo "${R}✗${N} $line: more than 20% over the target"; fail=1
+  if awk -v v="$v" -v l="$limit" 'BEGIN{exit !(v>l)}' && [[ -f "$exc" && "$(jq -r .metric "$exc")" == "$k" ]] \
+    && awk -v v="$v" -v c="$(jq -r .accepted_up_to "$exc")" 'BEGIN{exit !(v<=c)}'; then
+    warn "$line: OVER THE LIMIT, accepted for $FLUIDCAMERA_RELEASING only, up to $(jq -r .accepted_up_to "$exc") ($exc)"
+  elif awk -v v="$v" -v l="$limit" 'BEGIN{exit !(v>l)}'; then echo "${R}✗${N} $line: more than 20% over the target"; fail=1
   elif [[ -n "$prev" ]] && awk -v v="$v" -v p="$prev" 'BEGIN{exit !(v>p*1.2)}'; then echo "${R}✗${N} $line: more than 20% worse than the last release"; fail=1
   else ok "$line"; fi
 done
