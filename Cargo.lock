@@ -1118,7 +1118,7 @@ dependencies = [
 
 [[package]]
 name = "fluidcamera"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "cxx",
  "cxx-qt",
@@ -1132,7 +1132,7 @@ dependencies = [
 
 [[package]]
 name = "fluidcamera-core"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "argon2",

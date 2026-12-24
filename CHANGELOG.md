@@ -3,6 +3,25 @@
 All notable changes to FluidCamera, generated from its Conventional Commits by
 [git-cliff](https://git-cliff.org). Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.7.0] - 2026-12-24
+
+
+### Features
+
+- windows: FluidCamera for Windows 10 and 11 (ebe11d9)
+
+### Docs
+
+- FluidCamera on Windows (3088cdb)
+- mockups: The Windows wording is approved as part of the desktop design (aba4004)
+- bench: The 43.2 ms Android run is part of the 0.7.0 record (b0ad85e)
+
+### Build
+
+- release: Windows packages in every release (30e56b7)
+- windows: Signing works on Windows, and a cold build has time to finish (33edf0c)
+- bench: Accept the same Android frame-time number for 0.7.0 only (26265b6)
+
 ## [0.6.0] - 2026-12-24
 
 
