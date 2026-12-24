@@ -35,9 +35,10 @@ jobs:
         run: printf '%s' "$PATCH" | base64 -d | xz -d | git apply --binary --whitespace=nowarn && git status --short
       - name: Newest stable Rust
         run: rustup update stable --no-self-update; rustup default stable; rustup component add clippy
-      - uses: actions/cache@v5
+      - uses: actions/cache/restore@v5
+        id: cache
         with:
-          path: |
+          path: &built |
             ~/.cargo/registry
             target
             !target/windows/package
@@ -50,6 +51,9 @@ jobs:
         run: scripts\windows.ps1 setup
       - name: ${{ matrix.what }}
         run: scripts\windows.ps1 ${{ matrix.what }}
+      - uses: actions/cache/save@v5   # also when a test failed: the next try starts from here
+        if: ${{ !cancelled() && steps.cache.outputs.cache-hit != 'true' }}
+        with: { path: *built, key: "windows-${{ matrix.what }}-${{ hashFiles('Cargo.lock') }}" }
       - name: The packages install, work and can be removed
         if: matrix.what == 'build'
         run: scripts\windows.ps1 check

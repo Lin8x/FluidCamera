@@ -10,6 +10,7 @@ $tmp = Join-Path ([IO.Path]::GetTempPath()) ([IO.Path]::GetRandomFileName()); Ne
 # Nothing of the build tools may help: only what comes with Windows is on the PATH.
 $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\Wbem;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
 Get-ChildItem env: | Where-Object Name -Match '^(QT|QML|GST)' | ForEach-Object { Remove-Item "env:$($_.Name)" }
+$env:QT_FORCE_STDERR_LOGGING = '1'
 $env:FLUIDCAMERA_TEST_CAMERAS = 'Laptop webcam|Built in|smpte|1280x720@30'
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 
@@ -17,6 +18,7 @@ function Fail($why) {
   Get-Process FluidCamera -ErrorAction Ignore | Stop-Process -Force
   Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-3) } -ErrorAction Ignore |
     Where-Object Message -Match FluidCamera | Select-Object -First 3 | ForEach-Object { Write-Host $_.Message }
+  Get-Content "$tmp\said.txt" -ErrorAction Ignore | Select-Object -Last 40 | Write-Host
   throw $why
 }
 function Wait-For($what, [scriptblock]$test, $seconds = 30) {
@@ -28,7 +30,7 @@ function Shoot($name) {
   $g = [Drawing.Graphics]::FromImage($i); $g.CopyFromScreen(0, 0, 0, 0, $i.Size); $g.Dispose(); $i.Save("$Shots\$name.png"); $i.Dispose()
 }
 function Open-App($exe) {
-  $clock = [Diagnostics.Stopwatch]::StartNew(); $p = Start-Process $exe -PassThru
+  $clock = [Diagnostics.Stopwatch]::StartNew(); $p = Start-Process $exe -PassThru -RedirectStandardError "$tmp\said.txt"
   Wait-For 'window' { $p.Refresh(); if ($p.HasExited) { Fail "$exe stopped with code $($p.ExitCode)" }; $p.MainWindowHandle -ne 0 } | Out-Null
   Write-Host ('  window after {0:n1} s' -f $clock.Elapsed.TotalSeconds); $p
 }

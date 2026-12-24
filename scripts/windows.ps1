@@ -19,9 +19,11 @@ $env:PATH = "$gst\bin;$env:PATH"; $env:GST_PLUGIN_SYSTEM_PATH_1_0 = "$gst\lib\gs
 switch ($What) {
   'lint' { cargo clippy --locked --workspace --all-targets --features testing -- -D warnings }
   'test' {
-    cargo test --locked -p fluidcamera-core
-    cargo build --locked -p fluidcamera --features testing
+    $PSNativeCommandUseErrorActionPreference = $false  # everything runs, then it fails
+    cargo test --locked -p fluidcamera-core --no-fail-fast; $core = $LASTEXITCODE
+    cargo build --locked -p fluidcamera --features testing; if ($LASTEXITCODE) { exit 1 }
     python -W ignore linux\tests\window.py target\debug\fluidcamera.exe build\shapes
+    if ($core -or $LASTEXITCODE) { exit 1 }
   }
   'check' { packaging\windows\check.ps1 -Dir dist -Shots build\shapes }
   'exe' { cargo build --locked --release -p fluidcamera }

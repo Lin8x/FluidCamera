@@ -12,6 +12,7 @@ Remove-Item -Recurse -Force $work -ErrorAction Ignore; New-Item -ItemType Direct
 Copy-Item $Exe "$tree\FluidCamera.exe"
 # Qt, with only what the window uses.
 windeployqt --release --qmldir "$root\linux\qml" --qml-deploy-dir "$tree\qml" --plugindir "$tree\plugins" --no-translations --no-opengl-sw --no-system-d3d-compiler --no-system-dxc-compiler --no-compiler-runtime --skip-plugin-types qmltooling,generic,networkinformation,tls,sqldrivers "$tree\FluidCamera.exe" | Out-Null
+Set-Content "$tree\qt.conf" "[Paths]`nPrefix=.`nPlugins=plugins`nQmlImports=qml"
 # The plain style is all that is used; the file pickers are Windows' own.
 foreach ($s in 'Material', 'Imagine', 'Universal', 'Fusion', 'FluentWinUI3', 'Windows', 'designer') {
   Remove-Item -Recurse -Force "$tree\qml\QtQuick\Controls\$s", "$tree\qml\QtQuick\Dialogs\quickimpl\qml\+$s" -ErrorAction Ignore
