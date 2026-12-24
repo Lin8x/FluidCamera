@@ -1,4 +1,4 @@
-# Runs when scripts/release.sh pushes a vX.Y.Z tag: builds and signs the APKs and the Linux packages, writes latest.json,
+# Runs when scripts/release.sh pushes a vX.Y.Z tag: builds and signs the APKs and the Linux and Windows packages, writes latest.json,
 # SHA256SUMS and SHA256SUMS.asc, verifies them, and publishes the GitHub release.
 # Needs these secrets, stored once by ./scripts/keys.sh --publish: RELEASE_GPG_PRIVATE_KEY,
 # RELEASE_GPG_PASSPHRASE, ANDROID_KEYSTORE_B64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS.
@@ -14,8 +14,36 @@ permissions:
   contents: read
 
 jobs:
+  windows:
+    name: Windows packages
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults: { run: { shell: pwsh } }
+    env: { CARGO_TERM_COLOR: never }
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup update stable --no-self-update; rustup default stable
+      - uses: jurplel/install-qt-action@v4
+        with: { version: "6.10.*", arch: win64_msvc2022_64, modules: qtshadertools, cache: true }
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: The program
+        run: scripts\windows.ps1 exe
+      - name: Sign the program
+        shell: bash
+        env:
+          RELEASE_GPG_PRIVATE_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}
+          RELEASE_GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
+        run: packaging/windows/sign.sh target/release/fluidcamera.exe target/release/fluidcamera.asc
+      - name: Installer and zip
+        run: scripts\windows.ps1 build -Signature target\release\fluidcamera.asc
+      - name: They install, work and can be removed
+        run: scripts\windows.ps1 check
+      - uses: actions/upload-artifact@v7
+        with: { name: windows-packages, path: dist/FluidCamera-Windows-*, retention-days: 3, if-no-files-found: error }
+
   release:
     name: Build, sign and publish
+    needs: windows
     runs-on: ubuntu-24.04
     permissions: { contents: write }
     steps:
@@ -75,6 +103,8 @@ jobs:
           ./scripts/build.sh linux --official
       - name: Every Linux package works on clean systems
         run: ./packaging/linux/try.sh dist
+      - uses: actions/download-artifact@v8
+        with: { name: windows-packages, path: dist }
       - name: latest.json, SHA256SUMS and SHA256SUMS.asc
         env:
           RELEASE_GPG_PRIVATE_KEY: ${{ secrets.RELEASE_GPG_PRIVATE_KEY }}

@@ -17,10 +17,10 @@
 #     changelog (fastlane/metadata/android/en-US/changelogs/<versionCode>.txt)
 #     docs/release-notes/X.Y.Z.md, when there is one, goes on top of the release notes.
 #  6. signed commit "chore(release): vX.Y.Z" on main, signed annotated tag, pushes main and the tag
-#  7. if the signing secrets are on GitHub: watches the Release workflow for the tag (gh run
-#     watch), then checks the published release with verify.sh --release.
-#     Otherwise: build.sh release --official, release-assets.sh dist --sign, verify.sh dist,
-#     gh release create (a pre-release for x.y.z-suffix), then verify.sh --release.
+#  7. watches the Release workflow for the tag (gh run watch), which builds, signs, tries and publishes
+#     everything (a pre-release for x.y.z-suffix), then checks the published release with
+#     verify.sh --release. The Windows packages need a Windows machine, so releases are made on
+#     GitHub, with the signing secrets from ./scripts/keys.sh --publish.
 #  8. ./scripts/status.sh
 # Tests, bench, signing and verification are never skipped; any failure stops the release.
 . "$(dirname "$0")/_lib.sh"
@@ -95,11 +95,7 @@ for s in RELEASE_GPG_PRIVATE_KEY RELEASE_GPG_PASSPHRASE ANDROID_KEYSTORE_B64 AND
   grep -qx "$s" <<<"$secrets" || ci=0
 done
 if (( ci )); then ok "signing secrets are on GitHub: the Release workflow builds and signs"
-else
-  warn "signing secrets aren't on GitHub (./scripts/keys.sh --publish): building and signing here"
-  have_passphrase || problems+=("the signing passphrase is missing: create $PASS_FILE (mode 600)")
-  [[ -n "$(latest_backup)" ]] || problems+=("no key backup in $BACKUP_DIR")
-fi
+else problems+=("signing secrets aren't on GitHub, where the releases are built and signed (./scripts/keys.sh --publish)"); fi
 if (( ${#problems[@]} )); then
   for p in "${problems[@]}"; do warn "$p"; done
   blocked=1
@@ -169,29 +165,16 @@ act git tag -s "$tag" -m "FluidCamera $new"
 act git push --atomic origin main "refs/tags/$tag"
 
 step "7. Build, sign and publish"
-if (( ci )); then
-  if (( dry )); then echo "  ${D}would watch:${N} the Release workflow for $tag (gh run watch), then ./scripts/verify.sh --release $tag"
-  else
-    id=""
-    for _ in $(seq 1 60); do
-      id="$(gh run list --repo "$REPO" --workflow release.yml --branch "$tag" --json databaseId --jq '.[0].databaseId' 2>/dev/null || true)"
-      [[ -n "$id" ]] && break; sleep 5
-    done
-    [[ -n "$id" ]] || die "The Release workflow for $tag didn't start. Look at https://github.com/$REPO/actions"
-    gh run watch "$id" --repo "$REPO" --exit-status --interval 20 || die "The Release workflow failed: gh run view $id --repo $REPO --log-failed"
-    ./scripts/verify.sh --release "$tag"
-  fi
+if (( dry )); then echo "  ${D}would watch:${N} the Release workflow for $tag (gh run watch), then ./scripts/verify.sh --release $tag"
 else
-  act ./scripts/build.sh release --official
-  act ./scripts/build.sh linux --official
-  act ./packaging/linux/try.sh dist
-  act ./scripts/release-assets.sh dist --sign
-  act ./scripts/verify.sh dist
-  files=(); for f in "${RELEASE_FILES[@]}"; do files+=("dist/$f"); done
-  flags=(--repo "$REPO" --title "FluidCamera $new" --notes-file "$notes" --verify-tag)
-  (( pre )) && flags+=(--prerelease)
-  act gh release create "$tag" "${flags[@]}" "${files[@]}"
-  act ./scripts/verify.sh --release "$tag"
+  id=""
+  for _ in $(seq 1 60); do
+    id="$(gh run list --repo "$REPO" --workflow release.yml --branch "$tag" --json databaseId --jq '.[0].databaseId' 2>/dev/null || true)"
+    [[ -n "$id" ]] && break; sleep 5
+  done
+  [[ -n "$id" ]] || die "The Release workflow for $tag didn't start. Look at https://github.com/$REPO/actions"
+  gh run watch "$id" --repo "$REPO" --exit-status --interval 20 || die "The Release workflow failed: gh run view $id --repo $REPO --log-failed"
+  ./scripts/verify.sh --release "$tag"
 fi
 if (( dry )); then
   (( blocked )) && warn "Dry run finished: $tag can't be released until the warnings above are fixed. Nothing changed." \

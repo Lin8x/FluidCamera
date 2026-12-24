@@ -61,7 +61,8 @@ open_backup() {
 }
 # The list of files every release has (shared by release.sh, release-assets.sh and status.sh).
 RELEASE_FILES=(FluidCamera.apk FluidCamera-arm64-v8a.apk FluidCamera-armeabi-v7a.apk FluidCamera-x86_64.apk
-  FluidCamera-Linux-amd64.deb FluidCamera-Linux-amd64.AppImage FluidCamera-Linux-amd64.tar.gz latest.json SHA256SUMS SHA256SUMS.asc)
+  FluidCamera-Linux-amd64.deb FluidCamera-Linux-amd64.AppImage FluidCamera-Linux-amd64.tar.gz
+  FluidCamera-Windows-x64.exe FluidCamera-Windows-x64.zip latest.json SHA256SUMS SHA256SUMS.asc)
 RELEASE_SIGNATURE_FILES=(SHA256SUMS SHA256SUMS.asc)
 for f in "${RELEASE_SIGNATURE_FILES[@]}"; do [[ " ${RELEASE_FILES[*]} " == *" $f "* ]] || die "RELEASE_FILES has no $f."; done; unset f
 
