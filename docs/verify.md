@@ -28,7 +28,7 @@ B3:2B:0A:2F:FE:75:D9:F6:B5:D4:E5:9E:36:B3:3E:18:47:D7:01:BF:23:AD:F1:83:A5:C5:64
 
 These are also in [SECURITY.md](../SECURITY.md), the README, and FluidCamera's About screen.
 
-## On a computer (Linux, macOS, Windows with WSL)
+## On a computer (Linux, macOS, and Git Bash or WSL on Windows)
 
 Put the files you downloaded, `SHA256SUMS` and `SHA256SUMS.asc` in one folder, and open a terminal
 there.

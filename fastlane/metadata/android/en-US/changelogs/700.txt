@@ -1,0 +1,2 @@
+Nothing new on Android in this version.
+FluidCamera now also runs on Windows 10 and 11.

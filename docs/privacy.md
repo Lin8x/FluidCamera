@@ -60,6 +60,15 @@ get the photo (with whatever details it carries) and follow their own privacy ru
 - Scanned pages wait in memory-backed storage only you can read, and are deleted when you save or quit.
 - The only network use is the update check. Copies from your system's package manager don't check at all.
 
+## On Windows
+
+The same as on Linux, except:
+
+- Background captures and settings are in your AppData folder. If OneDrive backs up your Pictures or Videos folder, it also uploads what FluidCamera saves there: that is OneDrive's setting, and you can pick another folder in Settings.
+- Scanned pages wait in FluidCamera's folder in AppData, on the disk, and are deleted when you save or quit.
+- Windows shows its own camera indicator or camera light where the PC has one.
+- Reading text from scans uses Windows' built-in text recognition, on your PC.
+
 ## Backups
 
 FluidCamera opts out of Android's cloud backup and device-to-device transfer: its settings and

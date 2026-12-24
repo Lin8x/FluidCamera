@@ -4,7 +4,7 @@
 
 # FluidCamera
 
-**A private, fast camera for Android and Linux**
+**A private, fast camera for Android, Linux and Windows**
 
 A free and open source camera that keeps your photos to yourself.<br>No Google Play Services, no accounts, no tracking, and no network use except checking for updates.
 
@@ -12,7 +12,7 @@ A free and open source camera that keeps your photos to yourself.<br>No Google P
 
 <br>
 
-<a href="#android"><img src="docs/images/get-android.svg" height="56" alt="Get it for Android"></a> <a href="#linux"><img src="docs/images/get-linux.svg" height="56" alt="Get it for Linux"></a><br><a href="https://github.com/Lin8x/FluidCamera/releases"><img src="docs/images/get-releases.svg" height="56" alt="All releases and downloads"></a>
+<a href="#android"><img src="docs/images/get-android.svg" height="56" alt="Get it for Android"></a> <a href="#linux"><img src="docs/images/get-linux.svg" height="56" alt="Get it for Linux"></a> <a href="#windows"><img src="docs/images/get-windows.svg" height="56" alt="Get it for Windows"></a><br><a href="https://github.com/Lin8x/FluidCamera/releases"><img src="docs/images/get-releases.svg" height="56" alt="All releases and downloads"></a>
 
 </div>
 
@@ -32,7 +32,7 @@ A free and open source camera that keeps your photos to yourself.<br>No Google P
   <br><sub>FluidCamera on Linux, with a made-up picture instead of a camera.</sub>
 </p>
 
-**Contents:** [Overview](#overview) · [Features](#features) · [Installation](#installation) ([Android](#android) · [Obtainium](#obtainium) · [F-Droid](#f-droid) · [Linux](#linux)) · [Updating](#updating-and-uninstalling) · [Verifying downloads](#verifying-downloads) · [Security and privacy](#security-and-privacy) · [Building from source](#building-from-source) · [Documentation](#documentation) · [Contributing](#contributing) · [Security](#security) · [License](#license)
+**Contents:** [Overview](#overview) · [Features](#features) · [Installation](#installation) ([Android](#android) · [Obtainium](#obtainium) · [F-Droid](#f-droid) · [Linux](#linux) · [Windows](#windows)) · [Updating](#updating-and-uninstalling) · [Verifying downloads](#verifying-downloads) · [Security and privacy](#security-and-privacy) · [Building from source](#building-from-source) · [Documentation](#documentation) · [Contributing](#contributing) · [Security](#security) · [License](#license)
 
 <br>
 
@@ -45,13 +45,13 @@ FluidCamera is a camera app for people who want a capable camera that doesn't wa
 - **Background capture.** It can keep recording video, or keep taking photos, with the screen off or the app closed. Android's camera indicator and notification always show while it does.
 - **Open.** Apache-2.0, built from this repository, with signed releases you can check yourself.
 
-It runs on Android 10 and newer, without Google Play Services, and on Linux desktops.
+It runs on Android 10 and newer, without Google Play Services, on Linux desktops, and on Windows 10 and 11.
 
 <br>
 
 # Features
 
-This list is for Android. [On Linux](#features-on-linux) is further down.
+This list is for Android. [Linux](#features-on-linux) and [Windows](#features-on-windows) are further down.
 
 **Taking photos and videos**
 - Photo and Video switches above the shutter, each with its own sub-modes:
@@ -119,6 +119,18 @@ This list is for Android. [On Linux](#features-on-linux) is further down.
 
 Not on Linux yet: Portrait, a share menu, Flatpak, Snap, .rpm and AUR packages, and ARM builds.
 
+### Features on Windows
+
+The same app as on Linux, with what Windows brings:
+
+- Everything in the list above except Pro (exposure, gain and focus) and the options for Wayland and X11
+- Toast notifications with Stop and Take photo, and quick actions on the taskbar button's right-click menu
+- Optional global shortcuts: `Ctrl`+`Alt`+`Shift` with `P` (photo), `R` (record), `B` (background video) or `M` (mute). Turn them on in Settings › Shortcuts
+- Text from scans through Windows' own text recognition, with nothing to install
+- Videos in H.264, made by your graphics chip where it can
+
+Not on Windows yet: Portrait, a share menu, .msi, winget, Scoop and Chocolatey packages, and native ARM builds.
+
 ### Coming later
 
 Not in this version, and not shown in the app yet:
@@ -137,7 +149,7 @@ Not in this version, and not shown in the app yet:
 
 # Installation
 
-<a href="#android"><img src="docs/images/get-android.svg" height="60" alt="Get it for Android"></a> <a href="https://github.com/Lin8x/FluidCamera/releases"><img src="docs/images/get-releases.svg" height="60" alt="All releases and downloads"></a>
+<a href="#android"><img src="docs/images/get-android.svg" height="60" alt="Get it for Android"></a> <a href="#linux"><img src="docs/images/get-linux.svg" height="60" alt="Get it for Linux"></a> <a href="#windows"><img src="docs/images/get-windows.svg" height="60" alt="Get it for Windows"></a> <a href="https://github.com/Lin8x/FluidCamera/releases"><img src="docs/images/get-releases.svg" height="60" alt="All releases and downloads"></a>
 
 <a href="#f-droid"><img src="docs/images/store-fdroid.svg" height="56" alt="Coming soon to F-Droid"></a> <a href="#obtainium"><img src="docs/images/store-obtainium.svg" height="56" alt="Get it with Obtainium"></a>
 
@@ -194,11 +206,30 @@ curl -fsSL https://raw.githubusercontent.com/Lin8x/FluidCamera/main/install.sh |
 - **System requirements:** a 64-bit Intel or AMD processor, glibc 2.39 or newer (Ubuntu 24.04, Debian 13, Fedora 40), X11 or Wayland, and a webcam.
 - **Size and speed:** shows the live picture about 0.2 s after starting and uses about 97 MB of memory, 8 % of one processor core with the camera on, and none when idle ([docs/performance.md](docs/performance.md)).
 
+## Windows
+
+> The Windows version is new. It is tested on GitHub's Windows machines with made-up cameras, and hasn't been tried on a real PC with a real webcam yet. Please [tell us](https://github.com/Lin8x/FluidCamera/issues) how it goes.
+
+| Download | For |
+|---|---|
+| [FluidCamera-Windows-x64.exe](https://github.com/Lin8x/FluidCamera/releases/latest/download/FluidCamera-Windows-x64.exe) | Installs for you alone, without administrator rights. **Pick this one if you're not sure.** 29 MB |
+| [FluidCamera-Windows-x64.zip](https://github.com/Lin8x/FluidCamera/releases/latest/download/FluidCamera-Windows-x64.zip) | Unpack it anywhere, for example on a USB stick, and open `FluidCamera.exe`. 40 MB |
+
+**Windows will warn you the first time.** SmartScreen shows "Windows protected your PC" with an unknown publisher, because FluidCamera has no paid signing certificate (they cost hundreds of dollars a year). Choose **More info**, then **Run anyway**. To be sure the file is the real one, [check its signature and checksum](#verifying-downloads) first, or let this PowerShell command download it, check it and install it:
+
+```powershell
+irm https://raw.githubusercontent.com/Lin8x/FluidCamera/main/install.ps1 | iex
+```
+
+- **System requirements:** Windows 10 version 1809 or newer, or Windows 11, with a 64-bit Intel or AMD processor, and a webcam. PCs with an ARM processor can run it through Windows 11's emulation, which hasn't been tried. Windows N editions need Microsoft's free Media Feature Pack.
+- **Uninstalling:** Windows Settings › Apps › Installed apps › FluidCamera. Your photos and videos stay.
+
 <br>
 
 # Updating and uninstalling
 
 - **Updating:** FluidCamera checks GitHub once a day and tells you when there's a new version (Settings › About and updates). Tap **Update now**: it downloads the APK for your phone, checks its SHA-256 and signing certificate, and hands it to Android's installer. You can switch to "download, then ask", pick the beta channel, check weekly, or turn automatic checks off. Installed through F-Droid or Obtainium? Those apps handle updates. See [docs/updating.md](docs/updating.md).
+- **On Linux and Windows:** FluidCamera checks once a day when you open it. Settings › About and updates installs a new version after checking its signature and checksum.
 - **Uninstalling:** long-press FluidCamera's icon and choose **Uninstall**, or go to Android Settings › Apps › FluidCamera › Uninstall. This also deletes background captures still in FluidCamera's private storage, so move the ones you want to keep to the gallery first. Photos and videos saved to the gallery, an SD card or a folder you picked stay where they are.
 
 <br>
@@ -254,13 +285,13 @@ cd FluidCamera
 ./scripts/build.sh release
 ```
 
-The APKs land in `dist/`, signed with your debug key (so they can't update an official install). For Linux: `./scripts/build.sh linux` (needs Docker and Rust). `./scripts/dev.sh` installs and opens a debug build on a connected phone. See [docs/building.md](docs/building.md), including the F-Droid build.
+The APKs land in `dist/`, signed with your debug key (so they can't update an official install). For Linux: `./scripts/build.sh linux` (needs Docker and Rust). For Windows: `scripts\windows.ps1 build`, on Windows. `./scripts/dev.sh` installs and opens a debug build on a connected phone. See [docs/building.md](docs/building.md), including the F-Droid build.
 
 <br>
 
 # Documentation
 
-- [Installation](docs/installation.md): which APK, Obtainium, F-Droid, Linux
+- [Installation](docs/installation.md): which APK, Obtainium, F-Droid, Linux, Windows
 - [Updating](docs/updating.md): the in-app updater, channels and what it checks
 - [Verifying downloads](docs/verify.md): GPG, checksums and the APK certificate
 - [Privacy](docs/privacy.md): what FluidCamera stores, removes and never touches

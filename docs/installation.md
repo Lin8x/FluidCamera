@@ -1,6 +1,6 @@
 # Installing FluidCamera
 
-FluidCamera runs on **Android 10 or newer** (without Google Play Services) and on [Linux](#linux).
+FluidCamera runs on **Android 10 or newer** (without Google Play Services) on [Linux](#linux) and on [Windows 10 and 11](#windows).
 
 ## Direct download (GitHub Releases)
 
@@ -64,6 +64,20 @@ See the [README](../README.md#linux) for which one to pick.
 - **install.sh:** installs the tarball for your user with a menu entry, after checking its signature.
 
 Removing FluidCamera never deletes captures. Settings are in `~/.config/fluidcamera`.
+
+## Windows
+
+See the [README](../README.md#windows) for which file to pick.
+
+- **Installer (`FluidCamera-Windows-x64.exe`):** installs to `%LOCALAPPDATA%\Programs\FluidCamera` for you alone, with a Start menu entry. No administrator rights. For a silent install: `FluidCamera-Windows-x64.exe /VERYSILENT`.
+- **Zip:** unpack it anywhere and open `FluidCamera.exe`. It needs nothing installed; delete the folder to remove it.
+- **install.ps1:** downloads the installer, checks its checksum (and the release signature, if you have GnuPG or Git for Windows), and runs it. Run it again to update.
+
+SmartScreen warns about an unknown publisher the first time, because there's no paid signing certificate. Choose **More info**, then **Run anyway**.
+
+If the camera stays dark, check that Windows Settings › Privacy & security › Camera allows desktop apps to use it.
+
+Removing FluidCamera never deletes captures. Settings are in `%APPDATA%\fluidcamera`.
 
 ## Moving between install types
 

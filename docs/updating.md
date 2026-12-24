@@ -37,6 +37,10 @@ the GPG signature on `SHA256SUMS` too, do it by hand: see [verify.md](verify.md)
 
 The .deb, the AppImage and the tarball update from Settings › About and updates. FluidCamera checks once a day when you open it, and installs nothing before both checks pass: `SHA256SUMS` must carry a valid signature from the FluidCamera release key (built into the app), and the download must match its line there. The .deb is then installed through your system, which asks for your password. The new version opens next time. Copies from another package manager are updated by it.
 
+## On Windows
+
+The same checks as on Linux. Then the installer runs quietly for your user, or the portable folder is swapped for the new version. An update that can't finish leaves the old version in place.
+
 ## F-Droid and Obtainium
 
 FluidCamera notices how it was installed:

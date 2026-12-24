@@ -77,6 +77,16 @@ Measured with `./scripts/bench.sh linux` on 2026-12-23: Kubuntu 26.04, Ryzen 5 9
 
 A real webcam adds the time it takes to open, often half a second or more.
 
+## Windows
+
+From the package test on GitHub's Windows Server 2025 machine on 2026-12-24, with a made-up 720p camera. It has no graphics card, so the processor draws everything there; a real PC needs less. No real PC has been measured yet.
+
+| Measurement | Target | Result |
+|---|---|---|
+| Start to window | < 1 s | 0.3 s; 1 to 3 s the first time after installing |
+| Memory while recording in the background | < 100 MB | 200 MB, including what stands in for the graphics card's memory |
+| Installer size | < 20 MB | 29 MB (brings its own Qt, GStreamer and FFmpeg; 103 MB installed) |
+
 ## Checking it yourself
 
 - Startup: `adb shell am start -W -n io.github.lin8x.fluidcamera/.MainActivity` prints `TotalTime`

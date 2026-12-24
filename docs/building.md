@@ -102,6 +102,19 @@ Packages are built on Ubuntu 24.04 (Qt 6.4, GStreamer 1.24) so they run there an
 
 The preview takes frames from GStreamer's `appsink` and converts the colours in a shader (`linux/shaders/`). Without a working GPU the picture is drawn by the processor instead.
 
+## The Windows app
+
+The same two crates, with Windows' own cameras, notifications and shortcuts in `core/src/windows.rs`. Build it on Windows with Visual Studio's Build Tools, Rust, Python 3, [Inno Setup](https://jrsoftware.org/isinfo.php), and Qt 6 for MSVC with its Qt Shader Tools module, from an "x64 Native Tools" prompt:
+
+```powershell
+scripts\windows.ps1 build     # dist\FluidCamera-Windows-x64.exe and .zip
+scripts\windows.ps1 core      # core tests
+scripts\windows.ps1 window    # the real window driven through every shape
+scripts\windows.ps1 lint      # clippy
+```
+
+GStreamer comes from its official packages on PyPI, pinned by checksum in `packaging/windows/gstreamer.txt`; `packaging/windows/gstreamer.py` keeps only the parts the app uses. The Windows workflow on GitHub runs the same script.
+
 ## Other scripts
 
 | Script | Does |

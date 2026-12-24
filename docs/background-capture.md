@@ -105,6 +105,10 @@ Background capture runs with the window minimised. There is no service and no tr
 - **It stops and saves by itself** at 100 MB free (after a warning at 1 GB), after the time you set, when the camera is unplugged, and when the computer goes to sleep. The computer is kept awake while recording; closing a laptop's lid still puts it to sleep.
 - A recording cut off by a crash still plays: files are written in short pieces.
 
+## On Windows
+
+As on Linux, with the window minimised and no tray icon. The notification has Stop and Take photo, a mini preview stays above other windows, and the global shortcuts (Settings › Shortcuts) work from any app. Windows shows only one notification for a while in its corner; after that it is in the notification centre.
+
 ## Limits
 
 - Some phone makers stop background apps aggressively. If recordings stop on their own, allow

@@ -55,4 +55,7 @@ and the old fingerprint stays listed here as retired. No key has been retired so
   FluidCamera never tries to hide them.
 - Updates are installed only if the APK's SHA-256 matches the release's `SHA256SUMS` and it is
   signed with the official certificate. Android's installer then checks the signature again.
+  On Linux and Windows, `SHA256SUMS` must also carry a valid signature from the release key.
+- The Windows program and installer have no Authenticode signature, so SmartScreen warns about an
+  unknown publisher. Check them against the signed `SHA256SUMS` instead.
 - FluidCamera has not been independently audited.
