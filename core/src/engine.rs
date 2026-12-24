@@ -145,6 +145,8 @@ struct Inner {
     file: PathBuf,
     pages_dir: PathBuf,
     updating: AtomicBool,
+    /// Photos and scans being taken or written right now. Quitting waits for them.
+    saving: Arc<()>,
     version: String,
     official: OnceLock<bool>,
 }
@@ -222,6 +224,7 @@ impl Engine {
             file,
             pages_dir: runtime.join(format!("fluidcamera-{}", std::process::id())),
             updating: AtomicBool::new(false),
+            saving: Arc::new(()),
             version: version.into(),
             official: OnceLock::new(),
         });
@@ -274,6 +277,10 @@ impl Engine {
 
     /// Saves whatever is being recorded and lets go of the cameras. Waits until that is done.
     pub fn shutdown(&self) {
+        let end = Instant::now() + Duration::from_secs(15);
+        while Arc::strong_count(&self.0.saving) > 1 && Instant::now() < end {
+            std::thread::sleep(Duration::from_millis(10));
+        }
         self.0.stop_and_wait("quit");
         *self.0.player.lock().unwrap() = None;
         *self.0.meter.lock().unwrap() = None;
@@ -602,8 +609,11 @@ impl Inner {
             let n = r.count;
             drop(rec);
             self.event("tick", json!({ "count": n }));
-            let i = self.clone();
-            std::thread::spawn(move || i.save_photo(vec![f], true, false));
+            let (i, busy) = (self.clone(), self.saving.clone());
+            std::thread::spawn(move || {
+                i.save_photo(vec![f], true, false);
+                drop(busy);
+            });
         }
     }
 
@@ -626,10 +636,13 @@ impl Inner {
         } else {
             self.shots.lock().unwrap().push(Shots { need, skip, gap, got, done });
         }
-        let i = self.clone();
-        std::thread::spawn(move || match rx.recv_timeout(Duration::from_secs(8)) {
-            Ok(f) => then(&i, f),
-            Err(_) => i.event("problem", json!({ "code": "no-picture", "text": "" })),
+        let (i, busy) = (self.clone(), self.saving.clone());
+        std::thread::spawn(move || {
+            match rx.recv_timeout(Duration::from_secs(8)) {
+                Ok(f) => then(&i, f),
+                Err(_) => i.event("problem", json!({ "code": "no-picture", "text": "" })),
+            }
+            drop(busy);
         });
     }
 
@@ -744,6 +757,8 @@ impl Inner {
                     if let Some(d) = i.desk() {
                         d.stay_awake(true);
                     }
+                    // The window has to know that it records before it hears that it started.
+                    i.push();
                     i.event("started", json!({ "background": background }));
                     i.clone().ticker();
                 }
@@ -1230,6 +1245,14 @@ impl Inner {
                     self.latest();
                 }
             }
+            // The window's size: asked for at the start, told at the end.
+            "window" => {
+                if let (Some(w @ 200..), Some(h @ 200..)) = (a["width"].as_u64(), a["height"].as_u64()) {
+                    self.change(|s| (s.width, s.height) = (w.min(20_000) as u32, h.min(20_000) as u32));
+                }
+                let s = self.st();
+                return Ok(json!({ "width": s.set.width, "height": s.set.height }));
+            }
             "photo" => self.photo(a["once"].as_bool().unwrap_or(false)),
             "record" => {
                 if self.rec.lock().unwrap().is_some() {
@@ -1441,8 +1464,11 @@ impl Inner {
             "drop-pages" => self.drop_pages(),
             "save-scan" => {
                 let (n, f, p) = (text(a, "name")?.to_owned(), text(a, "format")?.to_owned(), a["password"].as_str().map(str::to_owned));
-                let i = self.clone();
-                std::thread::spawn(move || i.save_scan(&n, &f, p.as_deref()).unwrap_or_else(|e| i.problem("scan-failed", &e)));
+                let (i, busy) = (self.clone(), self.saving.clone());
+                std::thread::spawn(move || {
+                    i.save_scan(&n, &f, p.as_deref()).unwrap_or_else(|e| i.problem("scan-failed", &e));
+                    drop(busy);
+                });
             }
 
             // The captures lock. Checking takes a moment on purpose, so the answers are events.

@@ -2,7 +2,7 @@
 # This is its own workspace on purpose, so a Cargo.toml in a parent folder is never picked up.
 [workspace]
 resolver = "3"
-members = ["core"]
+members = ["core", "linux"]
 
 [workspace.package]
 version = "0.5.0" # kept equal to VERSION by scripts/version.sh

@@ -224,7 +224,10 @@ fn a_day_with_the_camera() {
     a.call("record", json!({}));
     a.wait("started");
     a.until("tick", |t| t["seconds"].as_u64() >= Some(1));
+    let shots = files(&photos).len();
+    a.call("photo", json!({}));
     a.e.shutdown();
+    assert_eq!(files(&photos).len(), shots + 1, "a photo taken just before quitting is kept");
     assert_eq!(files(&videos).len(), before + 1);
     assert!(fluidcamera_core::record::peek(files(&videos).last().unwrap()).is_ok());
 }

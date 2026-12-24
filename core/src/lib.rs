@@ -17,4 +17,4 @@ pub mod scan;
 pub mod settings;
 pub mod updates;
 
-pub use gst;
+pub use {gst, gst_video};

@@ -38,6 +38,8 @@ pub struct Camera {
     pub qualities: Vec<Quality>,
     /// 120 frames a second or more, which slow motion needs.
     pub fast: bool,
+    /// Exposure, gain or focus can be set by hand, which Pro needs.
+    pub manual: bool,
     #[serde(skip)]
     pub source: Source,
 }
@@ -165,6 +167,15 @@ fn place(path: Option<&str>) -> &'static str {
     }
 }
 
+#[cfg(target_os = "linux")]
+fn manual(s: &Source) -> bool {
+    matches!(s, Source::V4l2(p) if crate::controls::Device::open(p).is_some_and(|d| !d.list().is_empty()))
+}
+#[cfg(not(target_os = "linux"))]
+fn manual(_: &Source) -> bool {
+    false
+}
+
 fn camera(d: &gst::Device) -> Option<Camera> {
     let caps = d.caps()?;
     let qualities = qualities(&caps);
@@ -185,7 +196,15 @@ fn camera(d: &gst::Device) -> Option<Camera> {
         Some((a, b)) if a.starts_with(b) || b.starts_with(a) => a.to_string(),
         _ => full.trim_end_matches(" (V4L2)").to_string(),
     };
-    Some(Camera { id, name, detail: format!("{} · {}", place(path.as_deref()), summary(&qualities)), fast: qualities.iter().any(|q| q.fps >= 120), qualities, source })
+    Some(Camera {
+        id,
+        name,
+        detail: format!("{} · {}", place(path.as_deref()), summary(&qualities)),
+        fast: qualities.iter().any(|q| q.fps >= 120),
+        manual: manual(&source),
+        qualities,
+        source,
+    })
 }
 
 fn mic(d: &gst::Device) -> Option<Mic> {
@@ -223,6 +242,7 @@ pub fn test_cameras(spec: &str) -> Vec<Camera> {
                 name: name.into(),
                 detail: detail.into(),
                 fast: qualities.iter().any(|q| q.fps >= 120),
+                manual: false,
                 qualities,
                 source: Source::Test(src.into()),
             })

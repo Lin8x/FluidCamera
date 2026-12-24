@@ -110,7 +110,7 @@ impl Default for Settings {
             beta: false,
             last_check: 0,
             width: 1080,
-            height: 680,
+            height: 648,
         }
     }
 }

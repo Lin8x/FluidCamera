@@ -16,5 +16,5 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       qml6-module-qtquick-layouts qml6-module-qtquick-dialogs qml6-module-qtquick-shapes qml6-module-qt-labs-folderlistmodel \
       libqt6svg6 qt6-wayland \
       xvfb xauth xdotool openbox x11-utils dbus dbus-x11 pipewire wireplumber v4l-utils \
-      libgl1-mesa-dri fonts-noto-core tesseract-ocr imagemagick python3-fonttools patchelf \
+      libgl1-mesa-dri fonts-noto-core tesseract-ocr imagemagick python3-fonttools python3-gi gir1.2-glib-2.0 procps patchelf \
   && rm -rf /var/lib/apt/lists/*

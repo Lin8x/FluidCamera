@@ -111,11 +111,22 @@ impl Desktop {
                 hints.insert("suppress-sound", true);
             }
             let acts: Vec<String> = buttons.into_iter().flat_map(|(a, t)| [a, t]).collect();
-            let args = ("FluidCamera", *b.note.borrow(), APP_ID, title, body, acts, hints.end(), if stay { 0i32 } else { 8000 }).to_variant();
-            let n = b
-                .session
-                .as_ref()
-                .and_then(|s| call(s, ("org.freedesktop.Notifications", "/org/freedesktop/Notifications"), "org.freedesktop.Notifications", "Notify", Some(&args)).ok());
+            let args = Variant::tuple_from_iter([
+                "FluidCamera".to_variant(),
+                b.note.borrow().to_variant(),
+                APP_ID.to_variant(),
+                title.to_variant(),
+                body.to_variant(),
+                acts.to_variant(),
+                hints.end(),
+                (if stay { 0i32 } else { 8000 }).to_variant(),
+            ]);
+            let Some(s) = &b.session else { return };
+            let n = call(s, ("org.freedesktop.Notifications", "/org/freedesktop/Notifications"), "org.freedesktop.Notifications", "Notify", Some(&args));
+            if let Err(e) = &n {
+                eprintln!("notification: {e:#}");
+            }
+            let n = n.ok();
             if let Some((id,)) = n.and_then(|v| v.get::<(u32,)>()) {
                 *b.note.borrow_mut() = id;
             }
