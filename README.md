@@ -19,11 +19,10 @@ A free and open source camera that keeps your photos to yourself.<br>No Google P
 <br>
 
 <p align="center">
-  <img src="docs/images/screenshot-viewfinder.png" width="200" alt="The FluidCamera viewfinder with lens buttons, Normal and Background sub-modes, the Photo and Video switch and the shutter">
-  <img src="docs/images/screenshot-video.png" width="200" alt="Recording a video: the red timer, and the small white button beside the shutter that takes a photo without stopping">
-  <img src="docs/images/screenshot-background.png" width="200" alt="Background video mode: the live preview with its saved camera, quality and microphone settings">
-  <img src="docs/images/screenshot-settings.png" width="200" alt="Settings: location never saved, phone model removed, default editor, where to save">
-  <br><sub>FluidCamera 0.1.0 on the Android emulator (its camera shows a made-up 3D room). The approved design is in <a href="mockups/camera/">mockups/camera</a>.</sub>
+  <img src="docs/images/card-1.webp" width="32%" alt="A camera that just takes the picture. Lenses, zoom and modes where you expect them.">
+  <img src="docs/images/card-2.webp" width="32%" alt="Take photos while you film. The small white button saves one without stopping.">
+  <img src="docs/images/card-3.webp" width="32%" alt="Your location stays out of it. Photos are saved without the place or the phone model.">
+  <br><sub>On the Android emulator, whose camera shows a made-up 3D room.</sub>
 </p>
 
 <p align="center">
@@ -32,13 +31,15 @@ A free and open source camera that keeps your photos to yourself.<br>No Google P
   <br><sub>FluidCamera on Linux, with a made-up picture instead of a camera.</sub>
 </p>
 
-**Contents:** [Overview](#overview) · [Features](#features) · [Installation](#installation) ([Android](#android) · [Obtainium](#obtainium) · [F-Droid](#f-droid) · [Linux](#linux) · [Windows](#windows)) · [Updating](#updating-and-uninstalling) · [Verifying downloads](#verifying-downloads) · [Security and privacy](#security-and-privacy) · [Building from source](#building-from-source) · [Documentation](#documentation) · [Contributing](#contributing) · [Security](#security) · [License](#license)
+**Contents:** [Overview](#overview) · [Features](#features) · [Installation](#installation) ([Android](#android) · [Obtainium](#obtainium) · [F-Droid](#f-droid) · [Linux](#linux) · [Windows](#windows)) · [Updating](#updating-and-uninstalling) · [Verifying downloads](#verifying-downloads) · [Security and privacy](#security-and-privacy) · [Why I made this](#why-i-made-this) · [Building from source](#building-from-source) · [Documentation](#documentation) · [Contributing](#contributing) · [Security](#security) · [License](#license)
 
 <br>
 
 # Overview
 
-FluidCamera is a camera app for people who want a capable camera that doesn't watch them.
+A photo can carry more than the picture. Many cameras also save the spot where you stood and the phone you were holding, and that goes along with the photo to whoever you send it to.
+
+FluidCamera saves the picture and leaves the rest out. It's still a full camera, with the lenses, zoom and video modes you'd expect.
 
 - **Fast.** It opens straight to the viewfinder, the shutter fires right away, and zoom moves like a real dial, with small haptic ticks.
 - **Private.** It has no location permission, removes your phone's make, model and serial number from photos, and never sends anything anywhere. The only time it goes online is to check GitHub for updates (and F-Droid builds don't even do that).
@@ -271,6 +272,22 @@ On the phone, [AppVerifier](https://github.com/soupslurpr/AppVerifier) can compa
 - **Nothing hidden.** While background capture runs, Android's camera or microphone indicator and FluidCamera's notification always show. FluidCamera never tries to hide them.
 
 More in [docs/privacy.md](docs/privacy.md) and [docs/background-capture.md](docs/background-capture.md).
+
+<br>
+
+# Why I made this
+
+I wanted a camera that took the picture and didn't ask for anything else, without giving up the things that make a camera app good to use.
+
+In 2022 a man told Tim Cook that he couldn't send his mum certain videos, because he had an iPhone and she didn't, and asked if Apple would fix it. Cook's answer was ["Buy your mom an iPhone."](https://www.npr.org/2022/09/08/1121756012/iphone-android-text-message-green-blue-tim-cook) Apple had already talked about this in private. Years before, one of its executives [wrote in an email](https://www.theverge.com/2021/4/9/22375128/apple-imessage-android-eddy-cue-emails-epic-deposition) that putting iMessage on Android would make it easier for iPhone families to give their kids Android phones. The green bubble was a decision, and it sells iPhones.
+
+Samsung does its own version of this. It ran ads making fun of Apple for taking away the headphone jack, and when it took away its own, it [quietly took the ads down](https://appleinsider.com/articles/19/08/08/samsung-removes-ads-mocking-apple-after-removing-headphone-jack).
+
+After a while you see it everywhere. Your phone or your app won't do some ordinary thing, and you assume it must be hard. Usually it isn't. Somebody worked out that they'd make more money if you couldn't. That bothers me, because tech is the one place where a person with an idea can make almost anything, and most people only ever get to see the fences. You should have some of that freedom too.
+
+So I want there to be free, open source versions of the apps we use every day. They should be safe, with all the code out in the open so anyone can check it. You should be able to back them up, and they should feel good enough that you'd put them on your mum's phone. I build them with AI because that's the quickest way for me to get an app to that point, keep it free, and still add the things people ask for. If something is missing or broken, [tell me](https://github.com/Lin8x/FluidCamera/issues).
+
+If you'd like to help me keep going, you can [support me on PayPal](https://paypal.me/parprogrammer) (@parprogrammer). The apps stay free either way.
 
 <br>
 
