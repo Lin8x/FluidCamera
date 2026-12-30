@@ -1,0 +1,10 @@
+{
+  "metric": "frame_cpu_p90_ms",
+  "target": 16.7,
+  "accepted_up_to": 41,
+  "measured": {},
+  "where": "Android emulator (API 35, x86_64), software graphics; no real phone measured. Earlier traces showed the time is mostly spent waiting for the emulator's graphics",
+  "accepted_by": "On 2026-12-30 at 06:33 UTC the maintainer chose \"Release now with the exception\" on the question \"Release v0.7.1 with a one-time pass on the emulator speed check?\". The option read: \"v0.7.1 goes out right away, like v0.6.0 and v0.7.0. The emulator's slow frames come from its own graphics, not these fixes.\"",
+  "follow_up": "Bring it back under 16.7 ms, or measure on a real phone, in the next version",
+  "why": "0.7.1 fixes photos lost when leaving or switching right after the shutter, and blurry Night photos"
+}
