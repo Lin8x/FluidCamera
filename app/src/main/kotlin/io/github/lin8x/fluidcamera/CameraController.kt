@@ -41,6 +41,8 @@ private const val MAX_BURST = 99
 class CameraController(private val context: Context, private val owner: LifecycleOwner) {
     private val prefs = Prefs.get(context)
     val rig = CameraRig(context)
+    /** What the camera is bound to: the screen's lifecycle, held open while a photo is still being taken. */
+    private val camOwner = HoldingLifecycle(owner) { rig.inFlight > 0 }
     var previewView: PreviewView? = null
     /** Dual photo: the small live window for the second camera. */
     var pipView: PreviewView? = null
@@ -79,6 +81,8 @@ class CameraController(private val context: Context, private val owner: Lifecycl
     var manual by mutableStateOf(Manual()); private set
     var raw by mutableStateOf(prefs.proRaw)
     var proCaps by mutableStateOf(ProCaps())
+    /** Night/HDR/Portrait: the camera is gathering frames (0-100), or -1. Shown as "Hold still". */
+    var holdProgress by mutableIntStateOf(-1)
     /** Photo > Normal: the phone's HDR extension (off by default for sharp, instant photos). */
     var hdr by mutableStateOf(prefs.hdr)
     var hasHdr by mutableStateOf(false)
@@ -200,6 +204,8 @@ class CameraController(private val context: Context, private val owner: Lifecycl
         torch = false
     }
 
+    init { rig.onProgress = { p -> if (p < 0) { if (busyShots == 0) holdProgress = -1 } else if (slowCapture) holdProgress = p } }
+
     init {
         // Background defaults changed anywhere (Background settings, widget, tiles): show them now, no restart needed.
         owner.lifecycleScope.launch {
@@ -235,6 +241,8 @@ class CameraController(private val context: Context, private val owner: Lifecycl
         flushBgZoom()
         bindJob?.cancel()
         bindJob = owner.lifecycleScope.launch {
+            // Never pull the camera from under a photo that's still being taken (Night can take a few seconds).
+            rig.awaitCaptures()
             val pv = previewView ?: return@launch
             if (!hasCameraPermission) return@launch
             // While background capture runs, or is starting up, it owns the camera: the screen doesn't take it back.
@@ -253,7 +261,7 @@ class CameraController(private val context: Context, private val owner: Lifecycl
             val useFront = if (bgd != null) bgd.front else front
             try {
                 cameraError = null
-                info = rig.bind(owner, RigConfig(
+                info = rig.bind(camOwner, RigConfig(
                     front = useFront, photo = mode != Mode.QR && mode != Mode.TIMELAPSE, video = v && mode != Mode.TIMELAPSE, preview = pv.surfaceProvider,
                     pro = mode == Mode.PRO, raw = raw && !background && (mode == Mode.PRO || (mode == Mode.NORMAL && !hdr)), slowMo = mode == Mode.SLOWMO && v,
                     smallPhotos = smallPhotos,
@@ -466,8 +474,12 @@ class CameraController(private val context: Context, private val owner: Lifecycl
 
     fun stopBurst() { bursting = false; burstJob = null }
 
+    /** Modes where the camera gathers several frames after the press, so the phone must be held still. */
+    val slowCapture get() = !video && !background && (mode == Mode.NIGHT || mode == Mode.PORTRAIT || (mode == Mode.NORMAL && hdr))
+
     fun takePhoto() {
         if (!rig.canTakePhoto) return
+        if (slowCapture) holdProgress = 0
         shutterTick++
         playSound(MediaActionSound.SHUTTER_CLICK)
         busyShots++
@@ -477,6 +489,7 @@ class CameraController(private val context: Context, private val owner: Lifecycl
         rig.takePhoto(prefs.saveTo, prefs.folderUri, prefs.stripDevice, enh, prefs.enhanceKeepOriginal,
             frame.takeIf { it.isNotEmpty() && frameAllowed }, prefs.frameKeepPlain) { saved ->
             busyShots--
+            holdProgress = -1
             if (saved == null) notice = R.string.notice_photo_failed else gotSaved(saved)
         }
     }

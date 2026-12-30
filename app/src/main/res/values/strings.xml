@@ -43,7 +43,7 @@
     <string name="need_camera_body">It\'s only used to take photos and videos on this phone. The microphone is asked for the first time you record video.</string>
     <string name="allow_camera">Allow camera</string>
     <string name="camera_busy">Another app is using the camera</string>
-    <string name="notice_photo_failed">Couldn\'t save the photo</string>
+    <string name="notice_photo_failed">The photo wasn\'t saved. Please take it again (Settings › About › Copy diagnostics shows why)</string>
     <string name="notice_video_failed">Couldn\'t record the video</string>
     <string name="notice_dual_failed">Dual camera couldn\'t start just now. Try again in a moment</string>
     <string name="captures">Captures</string>
@@ -537,4 +537,5 @@
     <string name="snd_media">Media volume (heard even on vibrate)</string>
     <string name="snd_notification">Notification volume (follows silent and vibrate)</string>
     <string name="set_video_sounds">Video start and stop sounds</string>
+    <string name="hold_still">Hold still…</string>
 </resources>

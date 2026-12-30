@@ -191,7 +191,8 @@ class MainActivity : ComponentActivity() {
             // The update dialog: over the camera, Settings or About, never during a recording or on a locked screen.
             if (!camera.recording && (screen == Screen.Camera || screen == Screen.Settings || screen == Screen.About)) io.github.lin8x.fluidcamera.ui.UpdateDialog()
             // The camera runs only while its screen shows: Settings, Review and the rest release it.
-            LaunchedEffect(screen == Screen.Camera) { if (screen != Screen.Camera) { camera.rig.unbind(); camera.bound = false; camera.torch = false } }
+            // The camera runs only while its screen shows, but a photo still being taken finishes first.
+            LaunchedEffect(screen == Screen.Camera) { if (screen != Screen.Camera) { camera.rig.awaitCaptures(); camera.rig.unbind(); camera.bound = false; camera.torch = false } }
             val bg by BgState.status.collectAsState()
             LaunchedEffect(bg == null) { if (bg != null) { camera.rig.unbind(); camera.bound = false } }
         }

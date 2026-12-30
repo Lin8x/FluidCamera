@@ -30,6 +30,8 @@ object Media {
     const val RELATIVE = "DCIM/FluidCamera"
     private val stamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US)
 
+    // SimpleDateFormat isn't thread-safe and names are made on several threads at once (saving, recording).
+    @Synchronized
     fun name(video: Boolean, audio: Boolean = false, now: Long = System.currentTimeMillis()): String =
         (if (video) "VID_" else if (audio) "AUD_" else "IMG_") + stamp.format(Date(now)) +
             (if (audio) ".m4a" else if (video) ".mp4" else ".jpg")

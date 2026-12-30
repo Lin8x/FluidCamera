@@ -483,6 +483,7 @@ private fun Viewfinder(c: CameraController, bgRunning: Boolean, onBgSettings: ()
         }
         if (c.recording) RecBadge(c.recordStart, Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
         ZoomHud(c, Modifier.align(Alignment.Center))
+        HoldStill(c, Modifier.align(Alignment.Center))
         if (!c.dual) FrameChip(c, Modifier.align(Alignment.TopEnd).padding(8.dp))
         if (c.countdown > 0) Text(c.countdown.toString(), color = Color.White, fontSize = 96.sp, fontWeight = FontWeight.Light, modifier = Modifier.align(Alignment.Center))
         if (c.torch && c.info.torchLevels > 1 && !c.background) TorchSlider(c, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
@@ -779,7 +780,9 @@ private fun Shutter(c: CameraController, bgRunning: Boolean, onClick: () -> Unit
             awaitEachGesture {
                 awaitFirstDown(); held = true
                 // Photos fire the moment your finger touches, not when it lifts: no lag, no shake from letting go.
-                val photoNow = !c.video && !c.background && c.timer == 0 && c.countdown == 0
+                // Night, Portrait and HDR gather frames for a moment after the press, so they fire on release instead,
+                // when the finger has stopped pushing the phone.
+                val photoNow = !c.video && !c.background && c.timer == 0 && c.countdown == 0 && !c.slowCapture
                 if (photoNow) onClick()
                 val up = withTimeoutOrNull(350) { waitForUpOrCancellation() }
                 if (up != null) { held = false; if (!photoNow) onClick(); return@awaitEachGesture }
@@ -910,3 +913,18 @@ private fun Modifier.fixedAnimatedSize(w: androidx.compose.runtime.State<android
         val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(pw, ph))
         layout(pw, ph) { p.place(0, 0) }
     })
+
+
+/** Night, Portrait and HDR: "Hold still" with the camera's progress, until the photo is captured. */
+@Composable
+private fun HoldStill(c: CameraController, modifier: Modifier) {
+    val p = c.holdProgress
+    if (p < 0) return
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(Color.Black.copy(alpha = .6f)).padding(horizontal = 18.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(stringResource(R.string.hold_still), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        if (p > 0) androidx.compose.material3.LinearProgressIndicator(progress = { p / 100f }, modifier = Modifier.width(140.dp), color = Brand.accentOnDark)
+        else androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.width(140.dp), color = Brand.accentOnDark)
+    }
+}

@@ -396,6 +396,7 @@ class CameraRig(private val context: Context) {
         val failed = java.util.concurrent.atomic.AtomicBoolean(false)
         fun finishBoth() {
             if (left.decrementAndGet() != 0) return
+            ended() // both cameras are done
             if (failed.get()) { tmp.delete(); tmp2.delete(); main.execute { done(null) }; return }
             val saved = runCatching {
                 DualPhoto.join(tmp, tmp2)
@@ -410,9 +411,10 @@ class CameraRig(private val context: Context) {
             }.onFailure { Log.w(TAG, "Saving the dual photo failed", it); tmp.delete(); tmp2.delete() }.getOrNull()
             main.execute { done(saved) }
         }
+        began()
         val cb = { _: Int -> object : ImageCapture.OnImageSavedCallback {
             override fun onImageSaved(output: ImageCapture.OutputFileResults) { io.execute { finishBoth() } }
-            override fun onError(e: ImageCaptureException) { Log.w(TAG, "Dual photo half failed", e); failed.set(true); io.execute { finishBoth() } }
+            override fun onError(e: ImageCaptureException) { Diag.log(app, "photo: dual half failed (error ${e.imageCaptureError})", e); failed.set(true); io.execute { finishBoth() } }
         } }
         ic1.takePicture(ImageCapture.OutputFileOptions.Builder(tmp).build(), main, cb(1))
         ic2.takePicture(ImageCapture.OutputFileOptions.Builder(tmp2).build(), main, cb(2))
@@ -598,8 +600,12 @@ class CameraRig(private val context: Context) {
         val tmp = File(cache ?: app.cacheDir, "capture-${System.nanoTime()}.jpg")
         if (rawOn) { takeRawPair(ic, tmp, saveTo, folderUri, stripDevice, crop, done); return }
         imageCapture2?.let { ic2 -> takeDualPhoto(ic, ic2, tmp, saveTo, folderUri, stripDevice, frame, keepPlain, done); return }
+        began()
         ic.takePicture(ImageCapture.OutputFileOptions.Builder(tmp).build(), io, object : ImageCapture.OnImageSavedCallback {
+            override fun onCaptureProcessProgressed(progress: Int) { main.execute { onProgress?.invoke(progress) } }
             override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                // The camera is done with it; the rest (clean-up, enhancement, saving) doesn't need the camera.
+                ended()
                 val saved = runCatching {
                     // What the camera actually delivered, for the diagnostics (size, turn, any zoom crop).
                     runCatching {
@@ -626,21 +632,39 @@ class CameraRig(private val context: Context) {
                         ?: Media.create(app, SaveTo.GALLERY, "", name, video = false)!!
                     try { Media.copyInto(app, tmp, dest); Media.publish(app, dest) } catch (e: Exception) { Media.discard(app, dest); throw e }
                     Saved(dest, video = false, time = now)
-                }.onFailure { Log.w(TAG, "Saving the photo failed", it); tmp.delete() }.getOrNull()
+                }.onFailure { Diag.log(app, "photo: saving failed", it); tmp.delete() }.getOrNull()
                 main.execute { done(saved) }
             }
             override fun onError(e: ImageCaptureException) {
-                Log.w(TAG, "Photo failed", e); tmp.delete(); main.execute { done(null) }
+                ended()
+                Diag.log(app, "photo: the camera didn't deliver it (error ${e.imageCaptureError})", e); tmp.delete(); main.execute { done(null) }
             }
         })
+    }
+
+    /**
+     * Photos the camera is still taking. While any are in flight the camera must not be unbound or rebound
+     * (leaving the screen, switching mode or lens), or the photo is lost; see [awaitCaptures].
+     */
+    @Volatile var inFlight = 0; private set
+    /** Night/HDR/Portrait processing progress (0-100) for the "Hold still" bar, or -1. */
+    var onProgress: ((Int) -> Unit)? = null
+    private fun began() { synchronized(this) { inFlight++ } }
+    private fun ended() { synchronized(this) { if (inFlight > 0) inFlight-- }; main.execute { onProgress?.invoke(-1) } }
+
+    /** Waits (up to [timeoutMs]) until no photo is still being taken. */
+    suspend fun awaitCaptures(timeoutMs: Long = 8000) {
+        val until = android.os.SystemClock.elapsedRealtime() + timeoutMs
+        while (inFlight > 0 && android.os.SystemClock.elapsedRealtime() < until) kotlinx.coroutines.delay(50)
     }
 
     /** A full-resolution photo to [out] only (no clean-up or saving): Document mode works from this. */
     fun capturePlain(out: File, done: (Boolean) -> Unit) {
         val ic = imageCapture ?: return done(false)
+        began()
         ic.takePicture(ImageCapture.OutputFileOptions.Builder(out).build(), io, object : ImageCapture.OnImageSavedCallback {
-            override fun onImageSaved(output: ImageCapture.OutputFileResults) { main.execute { done(true) } }
-            override fun onError(e: ImageCaptureException) { Log.w(TAG, "Document shot failed", e); out.delete(); main.execute { done(false) } }
+            override fun onImageSaved(output: ImageCapture.OutputFileResults) { ended(); main.execute { done(true) } }
+            override fun onError(e: ImageCaptureException) { ended(); Diag.log(app, "document: shot failed (error ${e.imageCaptureError})", e); out.delete(); main.execute { done(false) } }
         })
     }
 
@@ -670,15 +694,20 @@ class CameraRig(private val context: Context) {
             try { Media.copyInto(app, file, dest); Media.publish(app, dest) } catch (e: Exception) { Media.discard(app, dest); throw e }
             if (isJpeg) jpeg = Saved(dest, video = false, time = now)
         }.onFailure { Log.w(TAG, "Saving ${file.extension} failed", it); file.delete() }
+        began()
+        var endedOnce = false
+        fun endOnce() { if (!endedOnce) { endedOnce = true; ended() } }
         ic.takePicture(ImageCapture.OutputFileOptions.Builder(rawTmp).build(), ImageCapture.OutputFileOptions.Builder(tmp).build(), io,
             object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                    if (left <= 1) endOnce()
                     val isRaw = output.imageFormat == ImageFormat.RAW_SENSOR
                     store(if (isRaw) rawTmp else tmp, base + if (isRaw) ".dng" else ".jpg", isJpeg = !isRaw)
                     finishOne()
                 }
                 override fun onError(e: ImageCaptureException) {
-                    Log.w(TAG, "RAW photo failed", e); tmp.delete(); rawTmp.delete(); left = 0; main.execute { done(null) }
+                    endOnce()
+                    Diag.log(app, "photo: RAW + JPEG failed (error ${e.imageCaptureError})", e); tmp.delete(); rawTmp.delete(); left = 0; main.execute { done(null) }
                 }
             })
     }
