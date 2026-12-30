@@ -2,9 +2,40 @@
   "metric": "frame_cpu_p90_ms",
   "target": 16.7,
   "accepted_up_to": 41,
-  "measured": {},
+  "measured": {
+    "0.7.1 release run 1, emulator just booted by release.sh, another build at load 12-15 (stopped)": {
+      "frame_cpu_p50_ms": 30.5,
+      "frame_cpu_p90_ms": 106.9
+    },
+    "0.7.1 release run 2, emulator just booted by release.sh, load rising to 8-10 (stopped)": {
+      "frame_cpu_p50_ms": 31.7,
+      "frame_cpu_p90_ms": 71
+    },
+    "A/B on one settled emulator, alternating, load 6-9 (2026-12-30)": {
+      "v0.7.0": [
+        {
+          "frame_cpu_p50_ms": 12.1,
+          "frame_cpu_p90_ms": 38.9
+        },
+        {
+          "frame_cpu_p50_ms": 11.5,
+          "frame_cpu_p90_ms": 37.7
+        }
+      ],
+      "main (0.7.1)": [
+        {
+          "frame_cpu_p50_ms": 12.0,
+          "frame_cpu_p90_ms": 36.7
+        },
+        {
+          "frame_cpu_p50_ms": 11.5,
+          "frame_cpu_p90_ms": 36.9
+        }
+      ]
+    }
+  },
   "where": "Android emulator (API 35, x86_64), software graphics; no real phone measured. Earlier traces showed the time is mostly spent waiting for the emulator's graphics",
   "accepted_by": "On 2026-12-30 at 06:33 UTC the maintainer chose \"Release now with the exception\" on the question \"Release v0.7.1 with a one-time pass on the emulator speed check?\". The option read: \"v0.7.1 goes out right away, like v0.6.0 and v0.7.0. The emulator's slow frames come from its own graphics, not these fixes.\"",
   "follow_up": "Bring it back under 16.7 ms, or measure on a real phone, in the next version",
-  "why": "0.7.1 fixes photos lost when leaving or switching right after the shutter, and blurry Night photos"
+  "why": "0.7.1 fixes photos lost when leaving or switching right after the shutter, and blurry Night photos. The A/B shows 0.7.1 is as fast as 0.7.0 on the same emulator; the high release-run numbers came from measuring a just-booted emulator"
 }
