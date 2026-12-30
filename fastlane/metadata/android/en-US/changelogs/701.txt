@@ -1,0 +1,6 @@
+- The newest pinch step in a frame is applied after a direct zoom
+- Photos lost when leaving or switching right after the shutter; steadier Night
+- bench: The 0.7.1 runs and the v0.7.0 vs main comparison
+- windows: Try the published downloads on Windows
+- bench: Accept the same Android frame-time number for 0.7.1 only
+

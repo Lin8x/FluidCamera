@@ -3,6 +3,23 @@
 All notable changes to FluidCamera, generated from its Conventional Commits by
 [git-cliff](https://git-cliff.org). Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.7.1] - 2026-12-30
+
+
+### Fixes
+
+- The newest pinch step in a frame is applied after a direct zoom (53419de)
+- Photos lost when leaving or switching right after the shutter; steadier Night (9cb7ce7)
+
+### Docs
+
+- bench: The 0.7.1 runs and the v0.7.0 vs main comparison (8861148)
+
+### Build
+
+- windows: Try the published downloads on Windows (bd0662d)
+- bench: Accept the same Android frame-time number for 0.7.1 only (dbd0976)
+
 ## [0.7.0] - 2026-12-24
 
 
