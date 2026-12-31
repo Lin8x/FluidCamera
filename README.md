@@ -22,7 +22,7 @@ A free and open source camera that keeps your photos to yourself.<br>No Google P
   <img src="docs/images/card-1.webp" width="32%" alt="A camera that just takes the picture. Lenses, zoom and modes where you expect them.">
   <img src="docs/images/card-2.webp" width="32%" alt="Take photos while you film. The small white button saves one without stopping.">
   <img src="docs/images/card-3.webp" width="32%" alt="Your location stays out of it. Photos are saved without the place or the phone model.">
-  <br><sub>On the Android emulator, whose camera shows a made-up 3D room.</sub>
+  <br><sub>The app on Android, with a painted view in place of the camera picture.</sub>
 </p>
 
 <p align="center">
@@ -37,14 +37,10 @@ A free and open source camera that keeps your photos to yourself.<br>No Google P
 
 # Overview
 
+
 A photo can carry more than the picture. Many cameras also save the spot where you stood and the phone you were holding, and that goes along with the photo to whoever you send it to.
 
 FluidCamera saves the picture and leaves the rest out. It's still a full camera, with the lenses, zoom and video modes you'd expect.
-
-- **Fast.** It opens straight to the viewfinder, the shutter fires right away, and zoom moves like a real dial, with small haptic ticks.
-- **Private.** It has no location permission, removes your phone's make, model and serial number from photos, and never sends anything anywhere. The only time it goes online is to check GitHub for updates (and F-Droid builds don't even do that).
-- **Background capture.** It can keep recording video, or keep taking photos, with the screen off or the app closed. Android's camera indicator and notification always show while it does.
-- **Open.** Apache-2.0, built from this repository, with signed releases you can check yourself.
 
 It runs on Android 10 and newer, without Google Play Services, on Linux desktops, and on Windows 10 and 11.
 
@@ -52,7 +48,40 @@ It runs on Android 10 and newer, without Google Play Services, on Linux desktops
 
 # Features
 
-This list is for Android. [Linux](#features-on-linux) and [Windows](#features-on-windows) are further down.
+
+<p align="center">
+  <img src="docs/images/how-it-works.svg" width="600" alt="A phone takes a photo. Two labels, the place and the phone model, drop off before the photo is sent to a friend.">
+</p>
+
+This list is for Android. [Linux](#features-on-linux) and [Windows](#features-on-windows) have their own lists.
+
+<table>
+<tr>
+<td width="50%" valign="top"><h3>📷 Take a photo right away</h3>It opens ready to shoot.</td>
+<td width="50%" valign="top"><h3>🎥 Film and take photos</h3>Both at the same time.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><h3>🔍 Zoom in close</h3>Up to 200× for photos.</td>
+<td width="50%" valign="top"><h3>🌙 Record with the screen off</h3>Your phone always shows that it's on.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><h3>🎛️ Take full control</h3>Set focus, light and speed by hand.</td>
+<td width="50%" valign="top"><h3>🔳 Scan a code</h3>It's read on your phone.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><h3>📍 Keep your place private</h3>Your location is never saved.</td>
+<td width="50%" valign="top"><h3>🚫 No ads, no account</h3>It only goes online to look for updates.</td>
+</tr>
+</table>
+
+<details>
+<summary><b>See every feature</b></summary>
+<br>
+
+- **Fast.** It opens straight to the viewfinder, the shutter fires right away, and zoom moves like a real dial, with small haptic ticks.
+- **Private.** It has no location permission, removes your phone's make, model and serial number from photos, and never sends anything anywhere. The only time it goes online is to check GitHub for updates (and F-Droid builds don't even do that).
+- **Background capture.** It can keep recording video, or keep taking photos, with the screen off or the app closed. Android's camera indicator and notification always show while it does.
+- **Open.** Apache-2.0, built from this repository, with signed releases you can check yourself.
 
 **Taking photos and videos**
 - Photo and Video switches above the shutter, each with its own sub-modes:
@@ -145,6 +174,8 @@ Not in this version, and not shown in the app yet:
 - side-by-side dual camera, and dual camera as two separate files
 - location in photos as an opt-in setting
 - more languages
+
+</details>
 
 <br>
 

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="450" viewBox="0 0 720 450" role="img" aria-label="A phone takes a photo. Two labels, the place and the phone model, drop off before the photo is sent to a friend.">
+<defs><filter id="sh" x="-20%" y="-30%" width="140%" height="170%"><feDropShadow dx="0" dy="5" stdDeviation="7" flood-color="#000" flood-opacity=".13"/></filter>
+<style>text{font-family:-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif}.c{transform-box:fill-box;transform-origin:center}
+.a1{animation:a1 9s ease-in-out infinite;}@keyframes a1{0%,6%{opacity:0}8%{opacity:.95}14%,100%{opacity:0}}
+.a2{animation:a2 9s ease-in-out infinite;}@keyframes a2{0%,12%{opacity:0;transform:translateX(-180px)}20%,50%{opacity:1;transform:none}66%,94%{opacity:1;transform:translateX(230px)}98%,100%{opacity:0;transform:translateX(230px)}}
+.a3{animation:a3 9s ease-in-out infinite;}@keyframes a3{0%,20%{opacity:0;transform:none}24%,36%{opacity:1;transform:none}44%,100%{opacity:0;transform:translateY(60px) rotate(8deg)}}
+.a4{animation:a4 9s ease-in-out infinite;}@keyframes a4{0%,20%{opacity:0;transform:none}24%,40%{opacity:1;transform:none}48%,100%{opacity:0;transform:translateY(60px) rotate(-8deg)}}
+.a5{animation:a5 9s ease-out infinite;}@keyframes a5{0%,68%{opacity:0;transform:scale(.4)}71%,94%{opacity:1;transform:none}98%,100%{opacity:0;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.a1{opacity:0!important}.a3{opacity:0!important}.a4{opacity:0!important}}</style></defs>
+<rect width="720" height="450" rx="32" fill="#f2f4f8"/>
+<text x="360" y="62" fill="#141820" font-size="35" font-weight="800" text-anchor="middle">The photo goes. Your secrets stay.</text>
+<text x="360" y="98" fill="#5b6070" font-size="22" text-anchor="middle">Where you were and your phone model are left out.</text>
+<rect x="56" y="140" width="140" height="262" rx="24" fill="#22262f" filter="url(#sh)"/><rect x="64" y="148" width="124" height="246" rx="17" fill="#0f1115" />
+<svg x="72" y="172" width="108" height="140" viewBox="0 0 60 60" preserveAspectRatio="xMidYMid slice"><rect width="60" height="60" fill="#ffb08a"/><circle cx="43" cy="17" r="7" fill="#fff0c9"/><path d="M0 48L18 26L32 42L42 32L60 50V60H0Z" fill="#7a4f8f"/></svg>
+<circle cx="126" cy="350" r="22" fill="#fff" />
+<circle cx="126" cy="350" r="17" fill="#e8eaf0" />
+<g class="a1"><rect x="72" y="172" width="108" height="140" rx="0" fill="#fff" /></g>
+<g class="a2"><rect x="290" y="178" width="150" height="170" rx="14" fill="#fff" filter="url(#sh)"/><svg x="300" y="188" width="130" height="118" viewBox="0 0 60 60" preserveAspectRatio="xMidYMid slice"><rect width="60" height="60" fill="#ffb08a"/><circle cx="43" cy="17" r="7" fill="#fff0c9"/><path d="M0 48L18 26L32 42L42 32L60 50V60H0Z" fill="#7a4f8f"/></svg><text x="365" y="334" fill="#141820" font-size="18" font-weight="600" text-anchor="middle">My photo</text></g>
+<g class="a3 c"><rect x="272.52" y="150" width="184.96" height="44" rx="22" fill="#d32f2f" /><text x="365" y="179" fill="#fff" font-size="19" font-weight="700" text-anchor="middle">Where you were</text></g>
+<g class="a4 c"><rect x="261.88" y="338" width="206.24" height="44" rx="22" fill="#d32f2f" /><text x="365" y="367" fill="#fff" font-size="19" font-weight="700" text-anchor="middle">Your phone model</text></g>
+<g class="a5 c"><rect x="491.88" y="368" width="206.24" height="44" rx="22" fill="#1e8e3e" /><text x="595" y="397" fill="#fff" font-size="19" font-weight="700" text-anchor="middle">Just the picture</text></g>
+<text x="595" y="150" fill="#5b6070" font-size="20" font-weight="600" text-anchor="middle">Your friend</text>
+</svg>
